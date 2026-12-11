@@ -36,3 +36,9 @@ The opt-in verification profile includes a disposable dedicated server and clien
 To validate the actual production binary, build it without the verification profile, then add `-PportPackagedCheck` to either isolated runtime task. These checks assert that production classes came from a JAR. Runtime profiles must be prepared in `.local` before running; they are intentionally excluded from version control.
 
 The palette fixture compares the original linear-search algorithm, adapted to the target image API, against the optimized native-image lookup. It verifies identical output, warms up both variants, alternates measurement order, and records elapsed time and Java allocations. This microbenchmark does not measure whole-game memory or FPS. The lookup trades additional temporary allocation for lower processing time.
+
+### Deferred part geometry
+
+The native rendering API supports extracting visible model parts through `PartRenderCapture`. The consumer snapshots each supplied pose immediately, then replays only static cube geometry with `BasicModelPart.renderGeometry`; animation transforms, child traversal and visibility are evaluated during extraction. This keeps live entity references out of deferred draw commands. Ordinary vertex consumers retain the immediate rendering path.
+
+`verifyPartCapture` compares native immediate and deferred vertices after modifying the model's transforms, scale and visibility. It covers basic and advanced parts, parent/child scaling, normals, colors, overlay and light attributes. The normal `check` lifecycle includes these assertions; runtime verification fixtures cannot be packaged as the production library.

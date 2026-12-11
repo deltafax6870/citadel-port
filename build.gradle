@@ -340,3 +340,18 @@ neoForge.runs.configureEach {
     if (providers.gradleProperty('portFixtureRunId').isPresent())
         jvmArguments.add('-Dportedmod.fixtureRun=' + providers.gradleProperty('portFixtureRunId').get())
 }
+
+tasks.register('compilePartCaptureChecks', JavaCompile) {
+    dependsOn 'classes'
+    source = fileTree('src/partCaptureChecks/java') { include '**/*.java' }
+    classpath = sourceSets.main.runtimeClasspath
+    destinationDirectory = layout.buildDirectory.dir('part-capture-checks')
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+tasks.register('verifyPartCapture', JavaExec) {
+    dependsOn 'compilePartCaptureChecks'
+    classpath = files(layout.buildDirectory.dir('part-capture-checks')) + sourceSets.main.runtimeClasspath
+    mainClass = 'portchecks.citadel.PartCaptureChecks'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+if (!portVerify) tasks.named('check') { dependsOn 'verifyPartCapture' }

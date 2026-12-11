@@ -124,7 +124,11 @@ public class BasicModelPart {
             if (!this.cubeList.isEmpty() || !this.childModels.isEmpty()) {
                 matrixStackIn.pushPose();
                 this.translateRotate(matrixStackIn);
-                this.doRender(matrixStackIn.last(), bufferIn, packedLightIn, packedOverlayIn, color);
+                if (bufferIn instanceof PartRenderCapture capture) {
+                    if (hasGeometry()) capture.capturePart(this, matrixStackIn.last(), packedLightIn, packedOverlayIn, color);
+                } else {
+                    renderGeometry(matrixStackIn.last(), bufferIn, packedLightIn, packedOverlayIn, color);
+                }
 
                 for(BasicModelPart BasicModelPart : this.childModels) {
                     BasicModelPart.render(matrixStackIn, bufferIn, packedLightIn, packedOverlayIn, color);
@@ -149,6 +153,13 @@ public class BasicModelPart {
             matrixStackIn.mulPose(Axis.XP.rotation(this.rotateAngleX));
         }
 
+    }
+
+    public boolean hasGeometry() { return !cubeList.isEmpty(); }
+
+    /** Emits this part's cubes at an already-transformed pose, without local transforms or children. */
+    public void renderGeometry(PoseStack.Pose pose, VertexConsumer output, int light, int overlay, int color) {
+        doRender(pose, output, light, overlay, color);
     }
 
     private void doRender(PoseStack.Pose matrixEntryIn, VertexConsumer bufferIn, int packedLightIn, int packedOverlayIn, int color) {

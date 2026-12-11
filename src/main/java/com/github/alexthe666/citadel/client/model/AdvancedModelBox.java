@@ -1,6 +1,7 @@
 package com.github.alexthe666.citadel.client.model;
 
 import com.github.alexthe666.citadel.client.model.basic.BasicModelPart;
+import com.github.alexthe666.citadel.client.model.basic.PartRenderCapture;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -252,7 +253,11 @@ public class AdvancedModelBox extends BasicModelPart {
             if (!this.cubeList.isEmpty() || !this.childModels.isEmpty()) {
                 p_228309_1_.pushPose();
                 this.translateAndRotate(p_228309_1_);
-                this.doRender(p_228309_1_.last(), p_228309_2_, p_228309_3_, p_228309_4_, color);
+                if (p_228309_2_ instanceof PartRenderCapture capture) {
+                    if (hasGeometry()) capture.capturePart(this, p_228309_1_.last(), p_228309_3_, p_228309_4_, color);
+                } else {
+                    renderGeometry(p_228309_1_.last(), p_228309_2_, p_228309_3_, p_228309_4_, color);
+                }
                 ObjectListIterator var9 = this.childModels.iterator();
                 if(!scaleChildren){
                     p_228309_1_.scale(1F / Math.max(this.scaleX, 0.0001F), 1F / Math.max(this.scaleY, 0.0001F) , 1F / Math.max(this.scaleZ, 0.0001F));
@@ -265,6 +270,14 @@ public class AdvancedModelBox extends BasicModelPart {
                 p_228309_1_.popPose();
             }
         }
+    }
+
+    @Override
+    public boolean hasGeometry() { return !cubeList.isEmpty(); }
+
+    @Override
+    public void renderGeometry(PoseStack.Pose pose, VertexConsumer output, int light, int overlay, int color) {
+        doRender(pose, output, light, overlay, color);
     }
 
     private void doRender(PoseStack.Pose p_228306_1_, VertexConsumer p_228306_2_, int p_228306_3_, int p_228306_4_, int color) {
