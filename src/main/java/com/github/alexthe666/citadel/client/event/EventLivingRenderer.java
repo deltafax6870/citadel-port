@@ -1,97 +1,48 @@
 package com.github.alexthe666.citadel.client.event;
 
+import com.github.alexthe666.citadel.client.port.FollowerSnapshotHolder;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.neoforged.bus.api.Event;
 
+/** Native render-state callbacks; geometry callbacks expose the active vertex stream. */
 public class EventLivingRenderer extends Event {
-
-    private LivingEntity entity;
-    private EntityModel model;
-    private PoseStack poseStack;
-    private float partialTicks;
-
-    public EventLivingRenderer(LivingEntity entity, EntityModel model, PoseStack poseStack, float partialTicks) {
-        this.entity = entity;
-        this.model = model;
-        this.poseStack = poseStack;
-        this.partialTicks = partialTicks;
+    private final LivingEntityRenderState state;
+    private final EntityModel<?> model;
+    private final PoseStack pose;
+    public EventLivingRenderer(LivingEntityRenderState state, EntityModel<?> model, PoseStack pose) {
+        this.state = state; this.model = model; this.pose = pose;
     }
-
-    public LivingEntity getEntity() {
-        return entity;
-    }
-
-    public EntityModel getModel() {
-        return model;
-    }
-
-    public PoseStack getPoseStack() {
-        return poseStack;
-    }
-
-    public float getPartialTicks() {
-        return partialTicks;
-    }
-
+    public LivingEntityRenderState getRenderState() { return state; }
+    public EntityModel<?> getModel() { return model; }
+    public PoseStack getPoseStack() { return pose; }
+    public float getPartialTicks() { return ((FollowerSnapshotHolder)state).citadel$partialTick(); }
     public static class SetupRotations extends EventLivingRenderer {
-        private float bodyYRot;
-
-        public SetupRotations(LivingEntity entity, EntityModel model, PoseStack poseStack, float bodyYRot, float partialTicks) {
-            super(entity, model, poseStack, partialTicks);
-            this.bodyYRot = bodyYRot;
+        private final float bodyYRot;
+        public SetupRotations(LivingEntityRenderState state, EntityModel<?> model, PoseStack pose, float bodyYRot) {
+            super(state, model, pose); this.bodyYRot = bodyYRot;
         }
-
-        public float getBodyYRot() {
-            return bodyYRot;
-        }
+        public float getBodyYRot() { return bodyYRot; }
     }
-
-    public static class AccessToBufferSource extends EventLivingRenderer {
-        private float bodyYRot;
-        private MultiBufferSource bufferSource;
-        private int packedLight;
-
-        public AccessToBufferSource(LivingEntity entity, EntityModel model, PoseStack poseStack, float bodyYRot, float partialTicks, MultiBufferSource bufferSource, int packedLight) {
-            super(entity, model, poseStack, partialTicks);
-            this.bodyYRot = bodyYRot;
-            this.bufferSource = bufferSource;
-            this.packedLight = packedLight;
+    public static class AccessToVertexConsumer extends EventLivingRenderer {
+        private final VertexConsumer vertices;
+        private final int light;
+        public AccessToVertexConsumer(LivingEntityRenderState state, EntityModel<?> model, PoseStack pose, VertexConsumer vertices, int light) {
+            super(state, model, pose); this.vertices = vertices; this.light = light;
         }
-
-        public float getBodyYRot() {
-            return bodyYRot;
-        }
-
-        public MultiBufferSource getBufferSource() {
-            return bufferSource;
-        }
-
-        public int getPackedLight() {
-            return packedLight;
-        }
+        public float getBodyYRot() { return getRenderState().bodyRot; }
+        public VertexConsumer getVertexConsumer() { return vertices; }
+        public int getPackedLight() { return light; }
     }
-
-    public static class PreSetupAnimations extends AccessToBufferSource {
-
-        public PreSetupAnimations(LivingEntity entity, EntityModel model, PoseStack poseStack, float bodyYRot, float partialTicks, MultiBufferSource bufferSource, int packedLight) {
-            super(entity, model, poseStack, bodyYRot, partialTicks, bufferSource, packedLight);
-        }
+    public static class PreSetupAnimations extends AccessToVertexConsumer {
+        public PreSetupAnimations(LivingEntityRenderState state, EntityModel<?> model, PoseStack pose, VertexConsumer vertices, int light) { super(state, model, pose, vertices, light); }
     }
-
-    public static class PostSetupAnimations extends AccessToBufferSource {
-
-        public PostSetupAnimations(LivingEntity entity, EntityModel model, PoseStack poseStack, float bodyYRot, float partialTicks, MultiBufferSource bufferSource, int packedLight) {
-            super(entity, model, poseStack, bodyYRot, partialTicks, bufferSource, packedLight);
-        }
+    public static class PostSetupAnimations extends AccessToVertexConsumer {
+        public PostSetupAnimations(LivingEntityRenderState state, EntityModel<?> model, PoseStack pose, VertexConsumer vertices, int light) { super(state, model, pose, vertices, light); }
     }
-
-    public static class PostRenderModel extends AccessToBufferSource {
-
-        public PostRenderModel(LivingEntity entity, EntityModel model, PoseStack poseStack, float bodyYRot, float partialTicks, MultiBufferSource bufferSource, int packedLight) {
-            super(entity, model, poseStack, bodyYRot, partialTicks, bufferSource, packedLight);
-        }
+    public static class PostRenderModel extends AccessToVertexConsumer {
+        public PostRenderModel(LivingEntityRenderState state, EntityModel<?> model, PoseStack pose, VertexConsumer vertices, int light) { super(state, model, pose, vertices, light); }
     }
 }

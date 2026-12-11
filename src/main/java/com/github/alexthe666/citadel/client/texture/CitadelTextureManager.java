@@ -20,17 +20,17 @@ public class CitadelTextureManager {
 
     public static Identifier getColorMappedTexture(Identifier namespace, Identifier textureLoc, int[] colors){
         TextureManager textureManager = Minecraft.getInstance().getTextureManager();
-        AbstractTexture abstracttexture = textureManager.getTexture(namespace, MissingTextureAtlasSprite.getTexture());
-        if (abstracttexture == MissingTextureAtlasSprite.getTexture()) {
-            textureManager.register(namespace, new ColorMappedTexture(textureLoc, colors));
+        AbstractTexture abstracttexture = ((com.github.alexthe666.citadel.mixin.client.TextureManagerAccessor)textureManager).citadel$registeredTextures().get(namespace);
+        if (abstracttexture == null) {
+            textureManager.registerAndLoad(namespace, new ColorMappedTexture(textureLoc, colors));
         }
         return namespace;
     }
 
     public static VideoFrameTexture getVideoTexture(Identifier namespace, int defaultWidth, int defaultHeight){
         TextureManager textureManager = Minecraft.getInstance().getTextureManager();
-        AbstractTexture abstracttexture = textureManager.getTexture(namespace, MissingTextureAtlasSprite.getTexture());
-        if (abstracttexture == MissingTextureAtlasSprite.getTexture()) {
+        AbstractTexture abstracttexture = ((com.github.alexthe666.citadel.mixin.client.TextureManagerAccessor)textureManager).citadel$registeredTextures().get(namespace);
+        if (abstracttexture == null) {
             abstracttexture = new VideoFrameTexture(new NativeImage(defaultWidth, defaultHeight, false));
             textureManager.register(namespace, abstracttexture);
         }

@@ -64,14 +64,14 @@ public class CitadelCapes {
 
     public static Cape getCurrentCape(Player player){
         CompoundTag tag = CitadelEntityData.getOrCreateCitadelTag(player);
-        if(tag.getBoolean("CitadelCapeDisabled")){
+        if(tag.getBooleanOr("CitadelCapeDisabled", false)){
             return null;
         }
         if(tag.contains("CitadelCapeType")){
-            if(tag.getString("CitadelCapeType").isEmpty()){
+            if(tag.getStringOr("CitadelCapeType", "").isEmpty()){
                 return getFirstApplicable(player);
             }else{
-                return CitadelCapes.getById(tag.getString("CitadelCapeType"));
+                return CitadelCapes.getById(tag.getStringOr("CitadelCapeType", ""));
             }
         }else{
             return null;

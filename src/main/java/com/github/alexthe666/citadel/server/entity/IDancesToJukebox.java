@@ -10,7 +10,7 @@ public interface IDancesToJukebox {
     void setJukeboxPos(BlockPos pos);
 
     default void onClientPlayMusicDisc(int entityId, BlockPos pos, boolean dancing) {
-        PacketDistributor.sendToServer(new DanceJukeboxMessage(entityId, dancing, pos));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new DanceJukeboxMessage(entityId, dancing, pos));
         this.setDancing(dancing);
         if (dancing) {
             this.setJukeboxPos(pos);

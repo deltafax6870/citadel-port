@@ -17,10 +17,10 @@ public abstract class TickRateModifier {
     }
 
     public TickRateModifier(CompoundTag tag) {
-        this.type = TickRateModifierType.fromId(tag.getInt("TickRateType"));
-        this.maxDuration = tag.getFloat("MaxDuration");
-        this.duration = tag.getFloat("Duration");
-        this.tickRateMultiplier = tag.getFloat("SpeedMultiplier");
+        this.type = TickRateModifierType.fromId(tag.getIntOr("TickRateType", 0));
+        this.maxDuration = tag.getFloatOr("MaxDuration", 0.0F);
+        this.duration = tag.getFloatOr("Duration", 0.0F);
+        this.tickRateMultiplier = tag.getFloatOr("SpeedMultiplier", 0.0F);
     }
 
     public TickRateModifierType getType() {
@@ -53,7 +53,7 @@ public abstract class TickRateModifier {
     }
 
     public static TickRateModifier fromTag(CompoundTag tag) {
-        TickRateModifierType typeFromNbt = TickRateModifierType.fromId(tag.getInt("TickRateType"));
+        TickRateModifierType typeFromNbt = TickRateModifierType.fromId(tag.getIntOr("TickRateType", 0));
         try {
             return typeFromNbt.getTickRateClass().getConstructor(CompoundTag.class).newInstance(tag);
         } catch (Exception e) {

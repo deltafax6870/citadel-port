@@ -1,127 +1,59 @@
 package com.github.alexthe666.citadel.client.texture;
 
-import com.google.gson.JsonObject;
+import com.github.alexthe666.citadel.Citadel;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.client.renderer.texture.TextureContents;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
-import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.metadata.MetadataSectionType;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.FastColor;
-import net.minecraft.util.GsonHelper;
+import java.io.IOException;
 
-import javax.annotation.Nullable;
-import java.io.InputStream;
-
+/** Reloadable palette texture; CPU image ownership passes to the native texture loader. */
 public class ColorMappedTexture extends SimpleTexture {
+    private static final MetadataSectionType<ColorsMetadataSection> COLORS = new MetadataSectionType<>("colors",
+            Identifier.CODEC.fieldOf("color_ramp").xmap(ColorsMetadataSection::new, ColorsMetadataSection::colorRamp).codec());
+    private final int[] colors;
 
-    private int[] colors;
-
-    public ColorMappedTexture(Identifier resourceLocation, int[] colors) {
-        super(resourceLocation);
-        this.colors = colors;
+    public ColorMappedTexture(Identifier location, int[] colors) {
+        super(location);
+        this.colors = colors.clone();
     }
 
-    public void load(ResourceManager resourceManager) {
-        NativeImage nativeimage = getNativeImage(resourceManager, location);
-        if(nativeimage != null){
-            if(resourceManager.getResource(location).isPresent()){
-                Resource resource = resourceManager.getResource(location).get();
-                try {
-                    ColorsMetadataSection section = resource.metadata().getSection(ColorsMetadataSection.SERIALIZER).orElse(new ColorsMetadataSection(null));
-                    NativeImage nativeimage2 = getNativeImage(resourceManager, section.getColorRamp());
-                    if(nativeimage2 != null){
-                        processColorMap(nativeimage, nativeimage2);
-                    }
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            }
-            TextureUtil.prepareImage(this.getId(), nativeimage.getWidth(), nativeimage.getHeight());
-            this.bind();
-            nativeimage.upload(0, 0, 0, false);
-        }
-    }
-
-    private NativeImage getNativeImage(ResourceManager resourceManager, @Nullable Identifier resourceLocation) {
-        Resource resource = null;
-        if(resourceLocation == null){
-            return null;
-        }
+    @Override
+    public TextureContents loadContents(ResourceManager resources) throws IOException {
+        TextureContents contents = super.loadContents(resources);
         try {
-            resource = resourceManager.getResourceOrThrow(resourceLocation);
-            InputStream inputstream = resource.open();
-            NativeImage nativeimage = NativeImage.read(inputstream);
-            inputstream.close();
-            return nativeimage;
-        }catch (Throwable throwable1) {
-            return null;
+            var resource = resources.getResourceOrThrow(resourceId());
+            var metadata = resource.metadata().getSection(COLORS);
+            if (metadata.isPresent()) {
+                try (var stream = resources.getResourceOrThrow(metadata.get().colorRamp()).open();
+                     NativeImage ramp = NativeImage.read(stream)) {
+                    processColorMap(contents.image(), ramp, colors);
+                }
+            }
+            return contents;
+        } catch (IOException | RuntimeException failure) {
+            // The base image remains valid even if the optional authored palette is unavailable.
+            Citadel.LOGGER.warn("Unable to apply color ramp for {}", resourceId(), failure);
+            return contents;
         }
     }
 
-    private void processColorMap(NativeImage nativeImage, NativeImage colorMap) {
-        int[] fromColorMap = new int[colorMap.getHeight()];
-        for(int i = 0; i < fromColorMap.length; i++){
-            fromColorMap[i] = colorMap.getPixelRGBA(0, i);
-        }
-        for (int i = 0; i < nativeImage.getWidth(); i++) {
-            for (int j = 0; j < nativeImage.getHeight(); j++) {
-                int colorAt = nativeImage.getPixelRGBA(i, j);
-                if(FastColor.ABGR32.alpha(colorAt) == 0){
-                    continue;
-                }
-                int replaceIndex = -1;
-                for(int k = 0; k < fromColorMap.length; k++){
-                    if(colorAt == fromColorMap[k]){
-                        replaceIndex = k;
-                    }
-                }
-                if (replaceIndex >= 0 && colors.length > replaceIndex) {
-                    int r = colors[replaceIndex] >> 16 & 255;
-                    int g = colors[replaceIndex] >> 8 & 255;
-                    int b = colors[replaceIndex] & 255;
-                    nativeImage.setPixelRGBA(i, j, FastColor.ABGR32.color(FastColor.ABGR32.alpha(colorAt), b, g, r));
-                }
+    public static void processColorMap(NativeImage image, NativeImage ramp, int[] replacements) {
+        Int2IntOpenHashMap indices = new Int2IntOpenHashMap(ramp.getHeight());
+        indices.defaultReturnValue(-1);
+        for (int y = 0; y < ramp.getHeight(); y++) indices.put(ramp.getPixel(0, y), y);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int source = image.getPixel(x, y);
+                if ((source >>> 24) == 0) continue;
+                int index = indices.get(source);
+                if (index >= 0 && index < replacements.length)
+                    image.setPixel(x, y, source & 0xff000000 | replacements[index] & 0x00ffffff);
             }
         }
     }
-
-    private static class ColorsMetadataSection {
-
-        public static final ColorsMetadataSectionSerializer SERIALIZER = new ColorsMetadataSectionSerializer();
-
-        private Identifier colorRamp;
-        public ColorsMetadataSection(Identifier colorRamp) {
-            this.colorRamp = colorRamp;
-        }
-
-        private boolean areColorsEqual(int color1, int color2){
-            int r1 = color1 >> 16 & 255;
-            int g1 = color1 >> 8 & 255;
-            int b1 = color1 & 255;
-            int r2 = color2 >> 16 & 255;
-            int g2 = color2 >> 8 & 255;
-            int b2 = color2 & 255;
-            return r1 == r2 && g1 == g2 && b1 == b2;
-        }
-
-        public Identifier getColorRamp(){
-            return colorRamp;
-        }
-    }
-
-    private static class ColorsMetadataSectionSerializer implements MetadataSectionSerializer<ColorsMetadataSection> {
-        private ColorsMetadataSectionSerializer() {
-        }
-
-        public ColorsMetadataSection fromJson(JsonObject json) {
-
-            return new ColorsMetadataSection(Identifier.parse(GsonHelper.getAsString(json, "color_ramp")));
-        }
-
-        public String getMetadataSectionName() {
-            return "colors";
-        }
-    }
+    private record ColorsMetadataSection(Identifier colorRamp) { }
 }

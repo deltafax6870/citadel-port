@@ -1,7 +1,38 @@
-# Citadel: unfinished Minecraft 26.1.2 port
+# Citadel for Minecraft 26.1.2
 
-Unofficial source migration targeting Minecraft 26.1.2, NeoForge and Java 25. Original creator: [AlexModGuy](https://github.com/AlexModGuy/Citadel). The original source and licensing remain attributable to the upstream project; this port does not grant additional rights to upstream content.
+Unofficial runtime migration targeting Minecraft **26.1.2**, **NeoForge 26.1.2.122**, and **Java 25**. Original creator: [AlexModGuy and contributors](https://github.com/AlexModGuy/Citadel). Upstream copyright and license terms remain applicable; see [LICENSES/UPSTREAM.md](LICENSES/UPSTREAM.md).
 
-This source does not currently compile successfully. It is retained as work in progress for the Alex's Caves port. No runnable 26.1.2 release is provided and gameplay compatibility has not been verified.
+The complete production source compiles and packages. Dedicated-server startup, client world rendering, native item components, entity attachments, legacy entity-tag migration, saved-data codecs, recipe preview transport, palette processing, video texture ownership, and post-processing lifecycle have isolated runtime checks. Lectern book components and world data also pass a real save/reopen test. This is an experimental port; dependent mods need their own compatibility validation.
 
-The build uses the bundled Gradle wrapper and Java 25. Local diagnostics, dependency inputs, test worlds and logs are excluded from Git.
+## Build
+
+Use Java 25 and the bundled Gradle wrapper:
+
+```sh
+./gradlew build
+```
+
+The production artifact is written to `build/libs`. Test fixtures are excluded from production packaging, and packaging is prohibited while the isolated verification profile is enabled.
+
+## Runtime API changes
+
+Minecraft now extracts render state before submitting deferred rendering work. Citadel's rendering events expose native render states and submission objects rather than the removed immediate-rendering APIs. `BasicEntityModel` remains Citadel's procedural model API; consumers that need a native entity model must supply a render-state adapter. Native block model parts and the item-model codec replace the removed `BakedModel` and custom item-renderer interfaces.
+
+Entity data uses lazy, persistent, synchronized NeoForge attachments. Existing `CitadelData` entity tags migrate on load; modern attachment data takes precedence. World data uses a reusable native saved-data codec and can migrate the old world-data file without deleting it.
+
+Guidebooks request resolved recipe previews from the server. Server-only serializers are represented by presentation data; shared special recipes can retain their serializer-backed behavior. The cache is bounded and cleared when connections or server recipes change. Cosmetic preference updates are restricted to the sending player's allowed cosmetic fields and preserve server-owned attachment data.
+
+## Reproducible validation
+
+The opt-in verification profile includes a disposable dedicated server and client. Keep all generated worlds, runtime configuration, screenshots, diagnostics, and raw benchmark records local. The dedicated profile requires an explicit loopback bind and ephemeral port in its private `server.properties`.
+
+```sh
+./gradlew -PportVerify runPortServer
+./gradlew -PportVerify runPortClient
+./gradlew -PportVerify -PportCheckPhase=write runPortServer
+./gradlew -PportVerify -PportCheckPhase=reopen runPortServer
+```
+
+To validate the actual production binary, build it without the verification profile, then add `-PportPackagedCheck` to either isolated runtime task. These checks assert that production classes came from a JAR. Runtime profiles must be prepared in `.local` before running; they are intentionally excluded from version control.
+
+The palette fixture compares the original linear-search algorithm, adapted to the target image API, against the optimized native-image lookup. It verifies identical output, warms up both variants, alternates measurement order, and records elapsed time and Java allocations. This microbenchmark does not measure whole-game memory or FPS. The lookup trades additional temporary allocation for lower processing time.

@@ -1,152 +1,107 @@
 package com.github.alexthe666.citadel.client.shader;
 
 import com.github.alexthe666.citadel.Citadel;
-import com.google.gson.JsonSyntaxException;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.framegraph.FrameGraphBuilder;
+import com.mojang.blaze3d.pipeline.*;
+import com.mojang.blaze3d.platform.*;
+import com.mojang.blaze3d.resource.CrossFrameResourcePool;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
+import java.util.*;
 
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
-public class PostEffectRegistry {
-
-    private static List<Identifier> registry = new ArrayList<>();
-
-    private static Map<Identifier, PostEffect> postEffects = new HashMap<>();
-
-    public static void clear(){
-        for(PostEffect postEffect : postEffects.values()){
-            postEffect.close();
+/** Native framegraph effects; ShaderManager owns chains and this registry owns its target textures. */
+public final class PostEffectRegistry {
+    private static final Identifier FINAL = Identifier.parse("citadel:final");
+    private static final Set<Identifier> REGISTRY = new LinkedHashSet<>();
+    private static final Map<Identifier, PostEffect> EFFECTS = new HashMap<>();
+    private static final CrossFrameResourcePool POOL = new CrossFrameResourcePool(3);
+    private static final RenderPipeline COMPOSITE = RenderPipeline.builder()
+            .withLocation(Identifier.parse("citadel:post_composite"))
+            .withVertexShader(RenderPipelines.ENTITY_OUTLINE_BLIT.getVertexShader())
+            .withFragmentShader(RenderPipelines.ENTITY_OUTLINE_BLIT.getFragmentShader())
+            .withSampler("InSampler").withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+            .withColorTargetState(new ColorTargetState(new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE, SourceFactor.ONE, DestFactor.ZERO))).build();
+    private PostEffectRegistry() { }
+    public static RenderPipeline compositePipeline() { return COMPOSITE; }
+    public static void clear() {
+        EFFECTS.values().forEach(effect -> effect.target.destroyBuffers());
+        EFFECTS.clear();
+        POOL.clear();
+    }
+    public static void registerEffect(Identifier id) { REGISTRY.add(id); }
+    public static void onInitializeOutline() { clear(); }
+    private static Identifier nativeId(Identifier id) {
+        String path = id.getPath();
+        if (path.startsWith("shaders/post/")) path = path.substring("shaders/post/".length());
+        if (path.endsWith(".json")) path = path.substring(0, path.length() - 5);
+        return id.withPath(path);
+    }
+    private static PostEffect effect(Identifier id) {
+        if (!REGISTRY.contains(id)) return null;
+        var minecraft = Minecraft.getInstance();
+        var chain = minecraft.getShaderManager().getPostChain(nativeId(id), Set.of(FINAL));
+        if (chain == null) return null;
+        var previous = EFFECTS.get(id);
+        if (previous == null || previous.chain != chain) {
+            if (previous != null) previous.target.destroyBuffers();
+            var main = minecraft.getMainRenderTarget();
+            previous = new PostEffect(chain, new TextureTarget("Citadel post effect " + nativeId(id), main.width, main.height, true));
+            clearTarget(previous.target);
+            EFFECTS.put(id, previous);
         }
-        postEffects.clear();
-    }
-
-    public static void registerEffect(Identifier resourceLocation) {
-        Citadel.LOGGER.debug("PostEffectRegistry: registering effect {}", resourceLocation);
-        registry.add(resourceLocation);
-    }
-
-    public static void onInitializeOutline() {
-        clear();
-        Minecraft minecraft = Minecraft.getInstance();
-        Citadel.LOGGER.debug("PostEffectRegistry: initializing {} effects", registry.size());
-        for (Identifier resourceLocation : registry) {
-            PostChain postChain;
-            RenderTarget renderTarget;
-            try {
-                postChain = new PostChain(minecraft.getTextureManager(), minecraft.getResourceManager(), minecraft.getMainRenderTarget(), resourceLocation);
-                postChain.resize(minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight());
-                renderTarget = postChain.getTempTarget("final");
-                Citadel.LOGGER.debug("PostEffectRegistry: loaded shader {} successfully, renderTarget={}", resourceLocation, renderTarget);
-            } catch (IOException ioexception) {
-                Citadel.LOGGER.warn("Failed to load shader: {}", resourceLocation, ioexception);
-                postChain = null;
-                renderTarget = null;
-            } catch (JsonSyntaxException jsonsyntaxexception) {
-                Citadel.LOGGER.warn("Failed to parse shader: {}", resourceLocation, jsonsyntaxexception);
-                postChain = null;
-                renderTarget = null;
-            }
-            postEffects.put(resourceLocation, new PostEffect(postChain, renderTarget, false));
+        var main = minecraft.getMainRenderTarget();
+        if (previous.target.width != main.width || previous.target.height != main.height) {
+            previous.target.resize(main.width, main.height);
+            clearTarget(previous.target);
         }
+        return previous;
     }
-
-    public static void resize(int x, int y) {
-        for (PostEffect postEffect : postEffects.values()) {
-            postEffect.resize(x, y);
+    public static void resize(int width, int height) {
+        for (var effect : EFFECTS.values()) { effect.target.resize(width, height); clearTarget(effect.target); }
+        POOL.clear();
+    }
+    public static RenderTarget getRenderTargetFor(Identifier id) { var effect = effect(id); return effect == null ? null : effect.target; }
+    public static void renderEffectForNextTick(Identifier id) { var effect = effect(id); if (effect != null) effect.enabled = true; }
+    private static void clearTarget(RenderTarget target) {
+        RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(target.getColorTexture(), 0, target.getDepthTexture(), 1);
+    }
+    public static void clearAndBindWrite(RenderTarget main) {
+        for (var effect : EFFECTS.values()) if (effect.enabled) clearTarget(effect.target);
+    }
+    public static void processEffects(RenderTarget main) {
+        for (var effect : EFFECTS.values()) {
+            if (!effect.enabled) continue;
+            FrameGraphBuilder frame = new FrameGraphBuilder();
+            var handle = frame.importExternal("Citadel final", effect.target);
+            effect.chain.addToFrame(frame, effect.target.width, effect.target.height, PostChain.TargetBundle.of(FINAL, handle));
+            frame.execute(POOL);
         }
+        POOL.endFrame();
     }
-
-    public static RenderTarget getRenderTargetFor(Identifier resourceLocation) {
-        PostEffect effect = postEffects.get(resourceLocation);
-        return effect == null ? null : effect.getRenderTarget();
-    }
-
-    public static void renderEffectForNextTick(Identifier resourceLocation) {
-        PostEffect effect = postEffects.get(resourceLocation);
-        if (effect != null) {
-            effect.setEnabled(true);
-        }
-    }
-
     public static void blitEffects() {
-        RenderSystem.enableBlend();
-        RenderSystem.enableDepthTest();
-        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-        for (PostEffect postEffect : postEffects.values()) {
-            if (postEffect.postChain != null && postEffect.isEnabled()) {
-                postEffect.getRenderTarget().blitToScreen(Minecraft.getInstance().getWindow().getWidth(), Minecraft.getInstance().getWindow().getHeight(), false);
-                postEffect.getRenderTarget().clear(Minecraft.ON_OSX);
-                Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
-                postEffect.setEnabled(false);
-            }
-        }
-        RenderSystem.disableBlend();
-        RenderSystem.defaultBlendFunc();
-    }
-
-    public static void clearAndBindWrite(RenderTarget mainTarget) {
-        for (PostEffect postEffect : postEffects.values()) {
-            if (postEffect.isEnabled() && postEffect.postChain != null) {
-                postEffect.getRenderTarget().clear(Minecraft.ON_OSX);
-                mainTarget.bindWrite(false);
+        var main = Minecraft.getInstance().getMainRenderTarget();
+        for (var effect : EFFECTS.values()) {
+            if (!effect.enabled) continue;
+            try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                    () -> "Citadel aura composite", main.getColorTextureView(), OptionalInt.empty())) {
+                pass.setPipeline(COMPOSITE);
+                pass.bindTexture("InSampler", effect.target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+                pass.draw(0, 3);
+            } finally {
+                clearTarget(effect.target);
+                effect.enabled = false;
             }
         }
     }
-
-    public static void processEffects(RenderTarget mainTarget) {
-        for (PostEffect postEffect : postEffects.values()) {
-            if (postEffect.isEnabled() && postEffect.postChain != null) {
-                postEffect.postChain.process(Minecraft.getInstance().getTimer().getGameTimeDeltaTicks());
-                mainTarget.bindWrite(false);
-            }
-        }
-    }
-
-    private static class PostEffect {
-        private PostChain postChain;
-        private RenderTarget renderTarget;
-        private boolean enabled;
-
-        public PostEffect(PostChain postChain, RenderTarget renderTarget, boolean enabled) {
-            this.postChain = postChain;
-            this.renderTarget = renderTarget;
-            this.enabled = enabled;
-        }
-
-        public PostChain getPostChain() {
-            return postChain;
-        }
-
-        public RenderTarget getRenderTarget() {
-            return renderTarget;
-        }
-
-        public boolean isEnabled() {
-            return enabled;
-        }
-
-        public void setEnabled(boolean enabled) {
-            this.enabled = enabled;
-        }
-
-        public void close() {
-            if (postChain != null) {
-                postChain.close();
-            }
-        }
-
-        public void resize(int x, int y) {
-            if (postChain != null) {
-                postChain.resize(x, y);
-            }
-        }
+    private static final class PostEffect {
+        final PostChain chain;
+        final RenderTarget target;
+        boolean enabled;
+        PostEffect(PostChain chain, RenderTarget target) { this.chain = chain; this.target = target; }
     }
 }

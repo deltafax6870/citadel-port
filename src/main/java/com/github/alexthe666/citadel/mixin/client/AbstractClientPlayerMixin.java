@@ -16,14 +16,14 @@ import java.util.Optional;
 @Mixin(AbstractClientPlayer.class)
 public abstract class AbstractClientPlayerMixin extends Player {
     public AbstractClientPlayerMixin(Level p_250508_, BlockPos p_250289_, float p_251702_, GameProfile p_252153_) {
-        super(p_250508_, p_250289_, p_251702_, p_252153_);
+        super(p_250508_, p_252153_);
     }
 
     @ModifyReturnValue(method = "getSkin", at = @At("TAIL"))
     private PlayerSkin citadel_getSkin(PlayerSkin original) {
         return Optional.ofNullable(CitadelCapes.getCurrentCape(this))
                 .map(CitadelCapes.Cape::getTexture)
-                .map(resourceLocation -> new PlayerSkin(original.texture(), original.textureUrl(), resourceLocation, resourceLocation, original.model(), original.secure()))
+                .map(resourceLocation -> new PlayerSkin(original.body(), new net.minecraft.core.ClientAsset.ResourceTexture(resourceLocation, resourceLocation), new net.minecraft.core.ClientAsset.ResourceTexture(resourceLocation, resourceLocation), original.model(), original.secure()))
                 .orElse(original);
     }
 }

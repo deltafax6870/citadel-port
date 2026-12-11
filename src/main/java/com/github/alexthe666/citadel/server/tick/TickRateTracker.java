@@ -51,15 +51,23 @@ public abstract class TickRateTracker {
 
     public void fromTag(CompoundTag tag) {
         if (tag.contains("TickRateModifiers")) {
-            ListTag list = tag.getList("TickRateModifiers", 10);
+            ListTag list = tag.getListOrEmpty("TickRateModifiers");
             for (int i = 0; i < list.size(); ++i) {
-                CompoundTag tag1 = list.getCompound(i);
+                CompoundTag tag1 = list.getCompound(i).orElse(null);
+                if (tag1 == null) continue;
                 TickRateModifier modifier = TickRateModifier.fromTag(tag1);
                 if (!modifier.doRemove()) {
                     tickRateModifierList.add(modifier);
                 }
             }
         }
+    }
+
+    public float getCelestialMultiplier() {
+        float factor = 1;
+        for (TickRateModifier modifier : tickRateModifierList)
+            if (modifier.getType() == TickRateModifierType.CELESTIAL) factor *= modifier.getTickRateMultiplier();
+        return factor;
     }
 
     public long getDayTimeIncrement(long timeIn) {

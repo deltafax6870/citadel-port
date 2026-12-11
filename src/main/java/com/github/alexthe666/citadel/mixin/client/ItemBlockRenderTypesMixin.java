@@ -1,28 +1,25 @@
 package com.github.alexthe666.citadel.mixin.client;
 
-import com.github.alexthe666.citadel.CitadelConstants;
 import com.github.alexthe666.citadel.client.event.EventGetFluidRenderType;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.util.TriState;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.util.TriState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(ItemBlockRenderTypes.class)
+/** Shared native model lookup preserves the layer event for vanilla and compatible alternate meshers. */
+@Mixin(FluidStateModelSet.class)
 public class ItemBlockRenderTypesMixin {
-
-
-    @Inject(at = @At("TAIL"), remap = CitadelConstants.REMAPREFS, cancellable = true,
-            method = "getRenderLayer")
-    private static void citadel_getFluidRenderLayer(FluidState fluidState, CallbackInfoReturnable<RenderType> cir) {
-        EventGetFluidRenderType event = new EventGetFluidRenderType(fluidState, cir.getReturnValue());
+    @ModifyReturnValue(method = "get", at = @At("RETURN"))
+    private FluidModel citadel$fluidLayer(FluidModel model, @Local(argsOnly = true) FluidState state) {
+        var event = new EventGetFluidRenderType(state, model.layer());
         NeoForge.EVENT_BUS.post(event);
-        if (event.getResult() == TriState.TRUE) {
-            cir.setReturnValue(event.getRenderType());
-        }
+        return event.getResult() == TriState.TRUE && event.getRenderType() != model.layer()
+                ? new FluidModel(event.getRenderType(), model.stillMaterial(), model.flowingMaterial(), model.overlayMaterial(),
+                        model.fluidTintSource(), model.customRenderer()) : model;
     }
 }

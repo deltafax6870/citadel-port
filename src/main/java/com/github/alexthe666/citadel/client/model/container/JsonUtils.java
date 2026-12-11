@@ -110,7 +110,7 @@ public class JsonUtils
     public static Item getByNameOrId(String id)
     {
 
-        return BuiltInRegistries.ITEM.get(Identifier.parse(id));
+        return BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
     }
 
     public static Item getItem(JsonElement json, String memberName)

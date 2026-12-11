@@ -1,11 +1,13 @@
 package com.github.alexthe666.citadel.server.item;
 
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Tier;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.Item;
+import java.util.Optional;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
 
-public class CustomToolMaterial implements Tier {
+public class CustomToolMaterial {
    private String name;
    private int harvestLevel;
    private int durability;
@@ -29,22 +31,18 @@ public class CustomToolMaterial implements Tier {
         return name;
     }
 
-    @Override
     public int getUses() {
         return durability;
     }
 
-    @Override
     public float getSpeed() {
         return speed;
     }
 
-    @Override
     public float getAttackDamageBonus() {
         return damage;
     }
 
-    @Override
     public TagKey<Block> getIncorrectBlocksForDrops() {
         return incorrectDrops;
     }
@@ -53,14 +51,17 @@ public class CustomToolMaterial implements Tier {
         return harvestLevel;
     }
 
-    @Override
     public int getEnchantmentValue() {
         return enchantability;
     }
 
-    @Override
-    public Ingredient getRepairIngredient() {
-        return ingredient == null ? Ingredient.EMPTY : ingredient;
+    public Optional<Ingredient> getRepairIngredient() {
+        return Optional.ofNullable(ingredient);
+    }
+
+    /** Native tool properties use a repair-item tag rather than the removed Tier interface. */
+    public ToolMaterial asToolMaterial(TagKey<Item> repairItems) {
+        return new ToolMaterial(incorrectDrops, durability, speed, damage, enchantability, repairItems);
     }
 
     public void setRepairMaterial(Ingredient ingredient){

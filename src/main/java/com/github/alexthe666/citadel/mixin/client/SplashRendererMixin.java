@@ -1,72 +1,50 @@
 package com.github.alexthe666.citadel.mixin.client;
 
-import com.github.alexthe666.citadel.CitadelConstants;
 import com.github.alexthe666.citadel.client.event.EventRenderSplashText;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ActiveTextCollector;
+import net.minecraft.client.gui.TextAlignment;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.SplashRenderer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.TriState;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.util.TriState;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.SplashRenderer;
 
 @Mixin(SplashRenderer.class)
 public class SplashRendererMixin {
-
-    @Mutable
-    @Shadow
-    @Final
-    private String splash;
-
-    @Unique private int citadel$splashTextColor = -1;
-
-    @Inject(
-            method = "render(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/client/gui/Font;I)V",
-            remap = CitadelConstants.REMAPREFS,
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lcom/mojang/blaze3d/vertex/PoseStack;mulPose(Lorg/joml/Quaternionf;)V",
-                    shift = At.Shift.BEFORE
-            ))
-    protected void citadel_preRenderSplashText(GuiGraphics guiGraphics, int width, Font font, int loadProgress, CallbackInfo ci) {
-        guiGraphics.pose().pushPose();
-        EventRenderSplashText.Pre event = new EventRenderSplashText.Pre(splash, guiGraphics, Minecraft.getInstance().getTimer().getRealtimeDeltaTicks(), 16776960);
-        NeoForge.EVENT_BUS.post(event);
-
-        if (event.getResult() == TriState.TRUE) {
-            splash = event.getSplashText();
-            citadel$splashTextColor = event.getSplashTextColor();
-        }
-    }
-
-    @Inject(
-            method = "render(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/client/gui/Font;I)V",
-            remap = CitadelConstants.REMAPREFS,
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/GuiGraphics;drawCenteredString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V",
-                    shift = At.Shift.AFTER
-            )
-    )
-    protected void citadel_postRenderSplashText(GuiGraphics guiGraphics, int width, Font font, int loadProgress, CallbackInfo ci) {
-        EventRenderSplashText.Post event = new EventRenderSplashText.Post(splash, guiGraphics, Minecraft.getInstance().getTimer().getRealtimeDeltaTicks());
-        NeoForge.EVENT_BUS.post(event);
-        guiGraphics.pose().popPose();
-    }
-
-    @ModifyExpressionValue(
-            method = "render(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/client/gui/Font;I)V",
-            at = @At(value = "CONSTANT", args = "intValue=16776960"))
-    private int citadel_splashTextColor(int value) {
-        return citadel$splashTextColor == -1 ? value : citadel$splashTextColor;
+    @Shadow @Final @Mutable private Component splash;
+    @Unique private int citadel$textColor = -1;
+    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/ActiveTextCollector;accept(Lnet/minecraft/client/gui/TextAlignment;IILnet/minecraft/client/gui/ActiveTextCollector$Parameters;Lnet/minecraft/network/chat/Component;)V"))
+    private void citadel$splash(ActiveTextCollector collector, TextAlignment alignment, int x, int y,
+            ActiveTextCollector.Parameters parameters, Component text, Operation<Void> original,
+            @Local(argsOnly = true) GuiGraphicsExtractor graphics) {
+        graphics.pose().pushMatrix();
+        try {
+            float delta = Minecraft.getInstance().getDeltaTracker().getRealtimeDeltaTicks();
+            var event = new EventRenderSplashText.Pre(text.getString(), graphics, delta, 0xffffff);
+            NeoForge.EVENT_BUS.post(event);
+            if (event.getResult() == TriState.TRUE) {
+                splash = Component.literal(event.getSplashText());
+                text = splash;
+                citadel$textColor = event.getSplashTextColor();
+                x = -Minecraft.getInstance().font.width(text) / 2;
+            }
+            if (citadel$textColor != -1) {
+                text = text.copy().withStyle(style -> style.withColor(citadel$textColor & 0xffffff));
+                int customAlpha = citadel$textColor >>> 24;
+                if (customAlpha != 0) parameters = parameters.withOpacity(parameters.opacity() * customAlpha / 255f);
+            }
+            original.call(collector, alignment, x, y, parameters, text);
+            NeoForge.EVENT_BUS.post(new EventRenderSplashText.Post(text.getString(), graphics, delta));
+        } finally { graphics.pose().popMatrix(); }
     }
 }

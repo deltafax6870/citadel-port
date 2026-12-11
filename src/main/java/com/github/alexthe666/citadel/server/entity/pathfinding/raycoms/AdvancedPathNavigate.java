@@ -12,7 +12,6 @@ import com.github.alexthe666.citadel.server.world.WorldChunkUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
-import net.minecraft.network.protocol.game.DebugPackets;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -302,7 +301,14 @@ public class AdvancedPathNavigate extends AbstractAdvancedPathNavigate {
                 }
             }
 
-            DebugPackets.sendPathFindingPacket(this.level, this.mob, this.path, this.maxDistanceToWaypoint);
+            if (this.level instanceof net.minecraft.server.level.ServerLevel serverLevel && this.path != null) {
+                var subscribers = serverLevel.getServer().debugSubscribers();
+                var subscription = net.minecraft.util.debug.DebugSubscriptions.ENTITY_PATHS;
+                if (subscribers.hasAnySubscriberFor(subscription)) subscribers.broadcastToAll(subscription,
+                        new net.minecraft.network.protocol.game.ClientboundDebugEntityValuePacket(this.mob.getId(),
+                                new net.minecraft.util.debug.DebugSubscription.Update<>(subscription,
+                                        java.util.Optional.of(new net.minecraft.util.debug.DebugPathInfo(this.path, this.maxDistanceToWaypoint)))));
+            }
             if (!this.isDone()) {
                 Vec3 vector3d2 = this.getEntityPosAtNode(this.path.getNextNodeIndex());
                 BlockPos blockpos = BlockPos.containing(vector3d2);
@@ -467,7 +473,7 @@ public class AdvancedPathNavigate extends AbstractAdvancedPathNavigate {
         }
 
         // Check if entity is in a valid state for pathfinding
-        if (this.ourEntity.getY() < (double) level.getMinBuildHeight()) {
+        if (this.ourEntity.getY() < (double) level.getMinY()) {
             return null;
         }
 
@@ -622,7 +628,7 @@ public class AdvancedPathNavigate extends AbstractAdvancedPathNavigate {
                 return handlePathPointOnLadder(pEx);
             } else if (ourEntity.isInWater()) {
                 return handleEntityInWater(oldIndex, pEx);
-            } else if (level.random.nextInt(10) == 0) {
+            } else if (level.getRandom().nextInt(10) == 0) {
                 if (!pEx.isOnLadder() && pExNext != null && pExNext.isOnLadder()) {
                     speedModifier = getSpeedFactor() / 4.0;
                 } else {

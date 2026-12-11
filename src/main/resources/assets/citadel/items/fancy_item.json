@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "citadel:custom_display",
+    "base": "citadel:item/fancy_item"
+  }
+}

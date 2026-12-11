@@ -44,12 +44,27 @@ public class PropertiesMessage implements CustomPacketPayload {
             if (context.flow().isClientbound()) {
                 Citadel.PROXY.handlePropertiesPacket(message.propertyID, message.compound, message.entityID);
             } else {
-                Entity e = context.player().level().getEntity(message.entityID);
-                if (e instanceof LivingEntity && (message.propertyID.equals("CitadelPatreonConfig") || message.propertyID.equals("CitadelTagUpdate"))) {
-                    CitadelEntityData.setCitadelTag((LivingEntity) e, message.compound);
-
-                }
+                var player = context.player();
+                if (message.entityID != player.getId()) return;
+                if (!message.propertyID.equals("CitadelPatreonConfig") && !message.propertyID.equals("CitadelTagUpdate")) return;
+                CitadelEntityData.setCitadelTag(player,
+                        mergeCosmeticPreferences(CitadelEntityData.getCitadelTag(player), message.compound));
             }
         });
     }
+    /** Client preferences must never replace server-owned entity attachments. */
+    public static CompoundTag mergeCosmeticPreferences(CompoundTag current, CompoundTag supplied) {
+        CompoundTag result = current.copy();
+        for (String key : new String[]{"CitadelFollowerType", "CitadelCapeType"})
+            supplied.getString(key).filter(value -> value.length() <= 128).ifPresent(value -> result.putString(key, value));
+        supplied.getBoolean("CitadelCapeDisabled").ifPresent(value -> result.putBoolean("CitadelCapeDisabled", value));
+        copyBoundedFloat(result, supplied, "CitadelRotateDistance", 0.125f, 5f);
+        copyBoundedFloat(result, supplied, "CitadelRotateSpeed", 0f, 5f);
+        copyBoundedFloat(result, supplied, "CitadelRotateHeight", 0f, 2f);
+        return result;
+    }
+    private static void copyBoundedFloat(CompoundTag result, CompoundTag supplied, String key, float min, float max) {
+        supplied.getFloat(key).filter(Float::isFinite).ifPresent(value -> result.putFloat(key, Math.clamp(value, min, max)));
+    }
+
 }

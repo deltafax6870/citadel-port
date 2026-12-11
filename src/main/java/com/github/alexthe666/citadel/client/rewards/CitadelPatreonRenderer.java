@@ -18,7 +18,7 @@ public abstract class CitadelPatreonRenderer {
         PATREON_RENDERER_MAP.put(identifier, renderer);
     }
 
-    public abstract void render(PoseStack matrixStackIn, MultiBufferSource buffer, int light, float partialTick, LivingEntity entity, float distanceIn, float rotateSpeed, float rotateHeight);
+    public abstract void submit(PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector output, int light, com.github.alexthe666.citadel.client.port.CitadelFollowerSnapshot snapshot);
 
     public static String getIdOfNext(String identifier) {
         Object[] ids = PATREON_RENDERER_MAP.keySet().toArray();

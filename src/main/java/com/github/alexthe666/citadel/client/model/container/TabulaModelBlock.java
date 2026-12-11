@@ -5,7 +5,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import com.google.gson.*;
-import net.minecraft.client.renderer.block.model.*;
+import net.minecraft.client.resources.model.cuboid.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.apache.logging.log4j.LogManager;
@@ -24,12 +24,12 @@ public class TabulaModelBlock
 {
     private static final Logger LOGGER = LogManager.getLogger();
     @VisibleForTesting
-    static final Gson SERIALIZER = (new GsonBuilder()).registerTypeAdapter(TabulaModelBlock.class, new TabulaModelBlock.Deserializer()).registerTypeAdapter(BlockElement.class, new BlockElement.Deserializer()).registerTypeAdapter(BlockElementFace.class, new BlockElementFace.Deserializer()).registerTypeAdapter(BlockFaceUV.class, new BlockFaceUV.Deserializer()).registerTypeAdapter(ItemTransform.class, new ItemTransform.Deserializer()).registerTypeAdapter(ItemTransforms.class, new ItemTransforms.Deserializer()).registerTypeAdapter(ItemOverride.class, new ItemOverride.Deserializer()).create();
-    private final List<BlockElement> elements;
+    static final Gson SERIALIZER = (new GsonBuilder()).registerTypeAdapter(TabulaModelBlock.class, new TabulaModelBlock.Deserializer()).registerTypeAdapter(CuboidModelElement.class, new CuboidModelElement.Deserializer()).registerTypeAdapter(CuboidFace.class, new CuboidFace.Deserializer()).registerTypeAdapter(ItemTransform.class, new ItemTransform.Deserializer()).registerTypeAdapter(ItemTransforms.class, new ItemTransforms.Deserializer()).registerTypeAdapter(TabulaItemOverride.class, new TabulaItemOverride.Deserializer()).create();
+    private final List<CuboidModelElement> elements;
     private final boolean gui3d;
     public final boolean ambientOcclusion;
     private final ItemTransforms cameraTransforms;
-    private final List<ItemOverride> overrides;
+    private final List<TabulaItemOverride> overrides;
     public String name = "";
     @VisibleForTesting
     public final Map<String, String> textures;
@@ -48,7 +48,7 @@ public class TabulaModelBlock
         return deserialize(new StringReader(jsonString));
     }
 
-    public TabulaModelBlock(@Nullable Identifier parentLocationIn, List<BlockElement> elementsIn, Map<String, String> texturesIn, boolean ambientOcclusionIn, boolean gui3dIn, ItemTransforms cameraTransformsIn, List<ItemOverride> overridesIn)
+    public TabulaModelBlock(@Nullable Identifier parentLocationIn, List<CuboidModelElement> elementsIn, Map<String, String> texturesIn, boolean ambientOcclusionIn, boolean gui3dIn, ItemTransforms cameraTransformsIn, List<TabulaItemOverride> overridesIn)
     {
         this.elements = elementsIn;
         this.ambientOcclusion = ambientOcclusionIn;
@@ -59,7 +59,7 @@ public class TabulaModelBlock
         this.overrides = overridesIn;
     }
 
-    public List<BlockElement> getElements()
+    public List<CuboidModelElement> getElements()
     {
         return this.elements.isEmpty() && this.hasParent() ? this.parent.getElements() : this.elements;
     }
@@ -96,7 +96,7 @@ public class TabulaModelBlock
     {
         Set<Identifier> set = Sets.newHashSet();
 
-        for (ItemOverride itemoverride : this.overrides)
+        for (TabulaItemOverride itemoverride : this.overrides)
         {
             set.add(itemoverride.getModel());
         }
@@ -104,7 +104,7 @@ public class TabulaModelBlock
         return set;
     }
 
-    public List<ItemOverride> getOverrides()
+    public List<TabulaItemOverride> getOverrides()
     {
         return this.overrides;
     }
@@ -160,7 +160,7 @@ public class TabulaModelBlock
 
     private boolean startsWithHash(String hash)
     {
-        return hash.charAt(0) == '#';
+        return !hash.isEmpty() && hash.charAt(0) == '#';
     }
 
     @Nullable
@@ -184,12 +184,12 @@ public class TabulaModelBlock
         ItemTransform itemtransformvec3f5 = this.getTransform(ItemDisplayContext.GUI);
         ItemTransform itemtransformvec3f6 = this.getTransform(ItemDisplayContext.GROUND);
         ItemTransform itemtransformvec3f7 = this.getTransform(ItemDisplayContext.FIXED);
-        return new ItemTransforms(itemtransformvec3f, itemtransformvec3f1, itemtransformvec3f2, itemtransformvec3f3, itemtransformvec3f4, itemtransformvec3f5, itemtransformvec3f6, itemtransformvec3f7);
+        return new ItemTransforms(itemtransformvec3f, itemtransformvec3f1, itemtransformvec3f2, itemtransformvec3f3, itemtransformvec3f4, itemtransformvec3f5, itemtransformvec3f6, itemtransformvec3f7, getTransform(ItemDisplayContext.ON_SHELF));
     }
 
     private ItemTransform getTransform(ItemDisplayContext type)
     {
-        return this.parent != null && !this.cameraTransforms.hasTransform(type) ? this.parent.getTransform(type) : this.cameraTransforms.getTransform(type);
+        return this.parent != null && this.cameraTransforms.getTransform(type).equals(ItemTransform.NO_TRANSFORM) ? this.parent.getTransform(type) : this.cameraTransforms.getTransform(type);
     }
 
     public static void checkModelHierarchy(Map<Identifier, TabulaModelBlock> p_178312_0_)
@@ -229,7 +229,7 @@ public class TabulaModelBlock
         public TabulaModelBlock deserialize(JsonElement p_deserialize_1_, Type p_deserialize_2_, JsonDeserializationContext p_deserialize_3_) throws JsonParseException
         {
             JsonObject jsonobject = p_deserialize_1_.getAsJsonObject();
-            List<BlockElement> list = this.getModelElements(p_deserialize_3_, jsonobject);
+            List<CuboidModelElement> list = this.getModelElements(p_deserialize_3_, jsonobject);
             String s = this.getParent(jsonobject);
             Map<String, String> map = this.getTextures(jsonobject);
             boolean flag = this.getAmbientOcclusionEnabled(jsonobject);
@@ -241,20 +241,20 @@ public class TabulaModelBlock
                 itemcameratransforms = p_deserialize_3_.deserialize(jsonobject1, ItemTransforms.class);
             }
 
-            List<ItemOverride> list1 = this.getItemOverrides(p_deserialize_3_, jsonobject);
+            List<TabulaItemOverride> list1 = this.getTabulaItemOverrides(p_deserialize_3_, jsonobject);
             Identifier resourcelocation = s.isEmpty() ? null : Identifier.parse(s);
             return new TabulaModelBlock(resourcelocation, list, map, flag, true, itemcameratransforms, list1);
         }
 
-        protected List<ItemOverride> getItemOverrides(JsonDeserializationContext deserializationContext, JsonObject object)
+        protected List<TabulaItemOverride> getTabulaItemOverrides(JsonDeserializationContext deserializationContext, JsonObject object)
         {
-            List<ItemOverride> list = Lists.newArrayList();
+            List<TabulaItemOverride> list = Lists.newArrayList();
 
             if (object.has("overrides"))
             {
                 for (JsonElement jsonelement : JsonUtils.getJsonArray(object, "overrides"))
                 {
-                    list.add(deserializationContext.deserialize(jsonelement, ItemOverride.class));
+                    list.add(deserializationContext.deserialize(jsonelement, TabulaItemOverride.class));
                 }
             }
 
@@ -288,15 +288,15 @@ public class TabulaModelBlock
             return JsonUtils.getBoolean(object, "ambientocclusion", true);
         }
 
-        protected List<BlockElement> getModelElements(JsonDeserializationContext deserializationContext, JsonObject object)
+        protected List<CuboidModelElement> getModelElements(JsonDeserializationContext deserializationContext, JsonObject object)
         {
-            List<BlockElement> list = Lists.newArrayList();
+            List<CuboidModelElement> list = Lists.newArrayList();
 
             if (object.has("elements"))
             {
                 for (JsonElement jsonelement : JsonUtils.getJsonArray(object, "elements"))
                 {
-                    list.add(deserializationContext.deserialize(jsonelement, BlockElement.class));
+                    list.add(deserializationContext.deserialize(jsonelement, CuboidModelElement.class));
                 }
             }
 

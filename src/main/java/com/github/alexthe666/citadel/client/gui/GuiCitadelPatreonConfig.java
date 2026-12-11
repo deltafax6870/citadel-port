@@ -5,7 +5,7 @@ import com.github.alexthe666.citadel.server.entity.CitadelEntityData;
 import com.github.alexthe666.citadel.server.message.PropertiesMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
@@ -29,13 +29,13 @@ public class GuiCitadelPatreonConfig extends OptionsSubScreen {
     public GuiCitadelPatreonConfig(Screen parentScreenIn, Options gameSettingsIn) {
         super(parentScreenIn, gameSettingsIn, Component.translatable("citadel.gui.patreon_customization"));
         CompoundTag tag = CitadelEntityData.getOrCreateCitadelTag(Minecraft.getInstance().player);
-        float distance = tag.contains("CitadelRotateDistance") ? tag.getFloat("CitadelRotateDistance") : 2F;
-        float speed = tag.contains("CitadelRotateSpeed") ? tag.getFloat("CitadelRotateSpeed") : 1;
-        float height = tag.contains("CitadelRotateHeight") ? tag.getFloat("CitadelRotateHeight") : 1F;
+        float distance = tag.contains("CitadelRotateDistance") ? tag.getFloatOr("CitadelRotateDistance", 0.0F) : 2F;
+        float speed = tag.contains("CitadelRotateSpeed") ? tag.getFloatOr("CitadelRotateSpeed", 0.0F) : 1;
+        float height = tag.contains("CitadelRotateHeight") ? tag.getFloatOr("CitadelRotateHeight", 0.0F) : 1F;
         rotateDist = roundTo(distance, 3);
         rotateSpeed = roundTo(speed, 3);
         rotateHeight = roundTo(height, 3);
-        followType = tag.contains("CitadelFollowerType") ? tag.getString("CitadelFollowerType") : "citadel";
+        followType = tag.contains("CitadelFollowerType") ? tag.getStringOr("CitadelFollowerType", "") : "citadel";
     }
 
     private void setSliderValue(int i, float sliderValue) {
@@ -55,17 +55,17 @@ public class GuiCitadelPatreonConfig extends OptionsSubScreen {
             //heightSlider.isHovered = false;
         }
         CitadelEntityData.setCitadelTag(Minecraft.getInstance().player, tag);
-        PacketDistributor.sendToServer(new PropertiesMessage("CitadelPatreonConfig", tag, Minecraft.getInstance().player.getId()));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new PropertiesMessage("CitadelPatreonConfig", tag, Minecraft.getInstance().player.getId()));
     }
 
     public static float roundTo(float value, int places) {
         return value;
     }
 
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
-        this.renderBackground(guiGraphics, mouseX, mouseY, partialTicks);
-        guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 20, 16777215);
-        super.render(guiGraphics, mouseX, mouseY, partialTicks);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        this.extractBackground(guiGraphics, mouseX, mouseY, partialTicks);
+        guiGraphics.centeredText(this.font, this.title, this.width / 2, 20, 16777215);
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
     }
 
     protected void init() {
@@ -109,7 +109,7 @@ public class GuiCitadelPatreonConfig extends OptionsSubScreen {
             CompoundTag tag = CitadelEntityData.getOrCreateCitadelTag(Minecraft.getInstance().player);
             tag.putString("CitadelFollowerType", followType);
             CitadelEntityData.setCitadelTag(Minecraft.getInstance().player, tag);
-            PacketDistributor.sendToServer(new PropertiesMessage("CitadelPatreonConfig", tag, Minecraft.getInstance().player.getId()));
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new PropertiesMessage("CitadelPatreonConfig", tag, Minecraft.getInstance().player.getId()));
             changeButton.setMessage(getTypeText());
         }).size(200, 20).pos(i - 100, j).build();
         this.addRenderableWidget(changeButton);

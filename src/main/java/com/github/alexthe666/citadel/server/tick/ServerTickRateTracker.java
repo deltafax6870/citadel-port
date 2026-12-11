@@ -34,7 +34,7 @@ public class ServerTickRateTracker extends TickRateTracker {
     }
     @Override
     public void tickEntityAtCustomRate(Entity entity) {
-        if(!entity.level().isClientSide && entity.level() instanceof ServerLevel){
+        if(!entity.level().isClientSide() && entity.level() instanceof ServerLevel){
             ((ServerLevel)entity.level()).tickNonPassenger(entity);
         }
     }
@@ -42,6 +42,7 @@ public class ServerTickRateTracker extends TickRateTracker {
     @Override
     protected void sync() {
         PacketDistributor.sendToAllPlayers(new SyncClientTickRateMessage(toTag()));
+        if (server.overworld() != null) server.getPlayerList().broadcastAll(server.clockManager().createFullSyncPacket());
     }
 
     public int getServerTickLengthMs() {

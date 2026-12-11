@@ -16,7 +16,7 @@ public class LocalPositionTickRateModifier extends LocalTickRateModifier {
 
     public LocalPositionTickRateModifier(CompoundTag tag) {
         super(tag);
-        this.center = new Vec3(tag.getDouble("CenterX"), tag.getDouble("CenterY"), tag.getDouble("CenterZ"));
+        this.center = new Vec3(tag.getDoubleOr("CenterX", 0.0), tag.getDoubleOr("CenterY", 0.0), tag.getDoubleOr("CenterZ", 0.0));
     }
 
     @Override

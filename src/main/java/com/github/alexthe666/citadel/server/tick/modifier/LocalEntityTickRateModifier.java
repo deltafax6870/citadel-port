@@ -24,8 +24,8 @@ public class LocalEntityTickRateModifier extends LocalTickRateModifier {
 
     public LocalEntityTickRateModifier(CompoundTag tag) {
         super(tag);
-        this.entityId = tag.getInt("EntityId");
-        this.expectedEntityType = BuiltInRegistries.ENTITY_TYPE.get(Identifier.parse(tag.getString("EntityType")));
+        this.entityId = tag.getIntOr("EntityId", 0);
+        this.expectedEntityType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(tag.getStringOr("EntityType", "")));
     }
 
     @Override

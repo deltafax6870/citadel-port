@@ -29,28 +29,35 @@ public class SpaceStationPatreonRenderer extends CitadelPatreonRenderer {
 
 
     @Override
-    public void render(PoseStack matrixStackIn, MultiBufferSource buffer, int light, float partialTick, LivingEntity entity, float distanceIn, float rotateSpeed, float rotateHeight) {
-        float tick = entity.tickCount + partialTick;
-        float bob = (float) (Math.sin(tick * 0.1F) * 1 * 0.05F - 1 * 0.05F);
-        float scale = 0.4F;
-        float rotation = Mth.wrapDegrees((tick * rotateSpeed) % 360);
-        matrixStackIn.pushPose();
-        matrixStackIn.mulPose(Axis.YP.rotationDegrees(rotation));
-        matrixStackIn.translate(0, entity.getBbHeight() + bob + (rotateHeight - 1F), entity.getBbWidth() * distanceIn);
-        matrixStackIn.pushPose();
-        matrixStackIn.mulPose(Axis.XP.rotationDegrees(75));
-        matrixStackIn.scale(scale, scale, scale);
-        matrixStackIn.mulPose(Axis.XP.rotationDegrees(90));
-        matrixStackIn.mulPose(Axis.YP.rotationDegrees(rotation * 10));
-        ClientProxy.CITADEL_MODEL.resetToDefaultPose();
-        if(CitadelConstants.debugShaders()){
-            PostEffectRegistry.renderEffectForNextTick(ClientProxy.RAINBOW_AURA_POST_SHADER);
-            ClientProxy.CITADEL_MODEL.renderToBuffer(matrixStackIn, buffer.getBuffer(CitadelShaderRenderTypes.getRainbowAura(CITADEL_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
-        }else{
-            ClientProxy.CITADEL_MODEL.renderToBuffer(matrixStackIn, buffer.getBuffer(RenderType.entityCutoutNoCull(CitadelTextureManager.getColorMappedTexture(resourceLocation, CITADEL_TEXTURE, colors))), light, OverlayTexture.NO_OVERLAY);
-            ClientProxy.CITADEL_MODEL.renderToBuffer(matrixStackIn, buffer.getBuffer(RenderType.eyes(CITADEL_LIGHTS_TEXTURE)), light, OverlayTexture.NO_OVERLAY);
-        }
-        matrixStackIn.popPose();
-        matrixStackIn.popPose();
+    public void submit(PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector output, int light,
+            com.github.alexthe666.citadel.client.port.CitadelFollowerSnapshot state) {
+        float bob = (float)(Math.sin(state.age() * .1f) * .05f - .05f);
+        float rotation = Mth.wrapDegrees((state.age() * state.speed()) % 360);
+        pose.pushPose();
+        try {
+            pose.mulPose(Axis.YP.rotationDegrees(rotation));
+            pose.translate(0, state.bodyHeight() + bob + state.height() - 1, state.width() * state.distance());
+            pose.mulPose(Axis.XP.rotationDegrees(75));
+            pose.scale(.4f, .4f, .4f);
+            pose.mulPose(Axis.XP.rotationDegrees(90));
+            pose.mulPose(Axis.YP.rotationDegrees(rotation * 10));
+            if (CitadelConstants.debugShaders()) {
+                PostEffectRegistry.renderEffectForNextTick(ClientProxy.RAINBOW_AURA_POST_SHADER);
+                submitGeometry(pose, output, CitadelShaderRenderTypes.getRainbowAura(CITADEL_TEXTURE), light);
+            } else {
+                var texture = CitadelTextureManager.getColorMappedTexture(resourceLocation, CITADEL_TEXTURE, colors);
+                submitGeometry(pose, output, net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(texture), light);
+                submitGeometry(pose, output, net.minecraft.client.renderer.rendertype.RenderTypes.eyes(CITADEL_LIGHTS_TEXTURE), light);
+            }
+        } finally { pose.popPose(); }
+    }
+    private static void submitGeometry(PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector output,
+            RenderType type, int light) {
+        output.submitCustomGeometry(pose, type, (transform, vertices) -> {
+            PoseStack captured = new PoseStack();
+            captured.last().set(transform);
+            ClientProxy.CITADEL_MODEL.resetToDefaultPose();
+            ClientProxy.CITADEL_MODEL.renderToBuffer(captured, vertices, light, OverlayTexture.NO_OVERLAY);
+        });
     }
 }

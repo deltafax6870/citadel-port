@@ -1,0 +1,10 @@
+modLoader="javafml"
+loaderVersion="[11,12)"
+license="LGPL"
+[[mods]]
+modId="citadel_port_checks"
+version="1"
+displayName="Citadel isolated packaged verification"
+[[dependencies.citadel_port_checks]]
+modId="citadel"
+versionRange="[2.7.1-port26.1.2-SNAPSHOT]"

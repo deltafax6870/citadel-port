@@ -1,9 +1,9 @@
-#version 150
+#version 330
 
 uniform sampler2D Sampler0;
 
-uniform vec4 ColorModulator;
-uniform float GameTime;
+#moj_import <minecraft:dynamictransforms.glsl>
+#moj_import <minecraft:globals.glsl>
 
 in vec4 vertexColor;
 in vec2 texCoord0;

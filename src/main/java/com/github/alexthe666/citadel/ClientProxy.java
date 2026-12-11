@@ -46,7 +46,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.util.TriState;
+import net.minecraft.util.TriState;
 
 import java.awt.*;
 import java.io.IOException;
@@ -119,31 +119,25 @@ public class ClientProxy extends ServerProxy {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void playerRender(RenderPlayerEvent.Pre event) {
-        PoseStack matrixStackIn = event.getPoseStack();
-        String username = event.getEntity().getName().getString();
-        if (!event.getEntity().isModelPartShown(PlayerModelPart.CAPE) || event.isCanceled() || event.getEntity().isSpectator()) {
-            return;
-        }
-        if (Citadel.PATREONS.contains(username)) {
-            CompoundTag tag = CitadelEntityData.getOrCreateCitadelTag(Minecraft.getInstance().player);
-            String rendererName = tag.contains("CitadelFollowerType") ? tag.getString("CitadelFollowerType") : "citadel";
-            if (!rendererName.equals("none") && !hideFollower) {
-                CitadelPatreonRenderer renderer = CitadelPatreonRenderer.get(rendererName);
-                if (renderer != null) {
-                    float distance = tag.contains("CitadelRotateDistance") ? tag.getFloat("CitadelRotateDistance") : 2F;
-                    float speed = tag.contains("CitadelRotateSpeed") ? tag.getFloat("CitadelRotateSpeed") : 1F;
-                    float height = tag.contains("CitadelRotateHeight") ? tag.getFloat("CitadelRotateHeight") : 1F;
-                    renderer.render(matrixStackIn, event.getMultiBufferSource(), event.getPackedLight(), event.getPartialTick(), event.getEntity(), distance, speed, height);
-                }
-            }
-        }
+        if (event.isCanceled() || !(event.getRenderState() instanceof com.github.alexthe666.citadel.client.port.FollowerSnapshotHolder holder)) return;
+        var snapshot = holder.citadel$follower();
+        if (snapshot == null) return;
+        var renderer = CitadelPatreonRenderer.get(snapshot.renderer());
+        if (renderer != null) renderer.submit(event.getPoseStack(), event.getSubmitNodeCollector(), event.getRenderState().lightCoords, snapshot);
     }
 
-    @SubscribeEvent
+    @SubscribeEvent public void afterSky(RenderLevelStageEvent.AfterSky event) { renderWorldLastEvent(event); }
+    @SubscribeEvent public void afterFeatures(RenderLevelStageEvent.AfterTranslucentFeatures event) { renderWorldLastEvent(event); }
+    @SubscribeEvent public void afterLevel(RenderLevelStageEvent.AfterLevel event) { renderWorldLastEvent(event); }
+    @SubscribeEvent public void debugOpaque(RenderLevelStageEvent.AfterOpaqueBlocks event) { renderWorldLastEvent(event); }
+    @SubscribeEvent public void debugTranslucent(RenderLevelStageEvent.AfterTranslucentBlocks event) { renderWorldLastEvent(event); }
     public void renderWorldLastEvent(RenderLevelStageEvent event) {
-        if (Pathfinding.isDebug()) {
-            WorldEventContext.INSTANCE.renderWorldLastEvent(event);
-        }
+        if (event instanceof RenderLevelStageEvent.AfterSky)
+            PostEffectRegistry.clearAndBindWrite(Minecraft.getInstance().getMainRenderTarget());
+        if (event instanceof RenderLevelStageEvent.AfterTranslucentFeatures)
+            PostEffectRegistry.processEffects(Minecraft.getInstance().getMainRenderTarget());
+        if (event instanceof RenderLevelStageEvent.AfterLevel) PostEffectRegistry.blitEffects();
+        if (Pathfinding.isDebug()) WorldEventContext.INSTANCE.renderWorldLastEvent(event);
     }
 
     @SubscribeEvent
@@ -175,7 +169,7 @@ public class ClientProxy extends ServerProxy {
         if (CitadelConstants.isAprilFools() && aprilFoolsTetrisGame != null) {
             event.setResult(TriState.TRUE);
             float hue = (System.currentTimeMillis() % 6000) / 6000f;
-            event.getGuiGraphics().pose().mulPose(Axis.ZP.rotationDegrees((float) Math.sin(hue * Math.PI) * 360));
+            event.getGuiGraphics().pose().rotate((float)Math.toRadians(Math.sin(hue * Math.PI) * 360));
             if (!aprilFoolsTetrisGame.isStarted()) {
                 event.setSplashText("Psst... press 'T' ;)");
             } else {
@@ -243,7 +237,7 @@ public class ClientProxy extends ServerProxy {
     }
 
     @SubscribeEvent
-    public void renderTooltipColor(RenderTooltipEvent.Color event) {
+    public void renderTooltipColor(RenderTooltipEvent.Pre event) {
         if (event.getItemStack().getItem() instanceof ItemWithHoverAnimation hoverOver && hoverOver.canHoverOver(event.getItemStack())) {
             lastHoveredItem = event.getItemStack();
         } else {
@@ -330,7 +324,4 @@ public class ClientProxy extends ServerProxy {
         return true;
     }
 
-    @SubscribeEvent
-    public void postRenderStage(RenderLevelStageEvent event) {
-    }
 }

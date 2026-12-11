@@ -31,16 +31,8 @@ public abstract class MinecraftServerMixin implements ModifiableTickRateServer {
     @Unique
     private boolean citadel$hasStoredOriginalTickRate = false;
 
-    @Inject(
-            method = "runServer",
-            remap = CitadelConstants.REMAPREFS,
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/server/MinecraftServer;startMetricsRecordingTick()V",
-                    shift = At.Shift.BEFORE
-            )
-    )
-    protected void citadel_beforeServerTick(CallbackInfo ci) {
+    @Inject(method = "tickServer", at = @At("HEAD"))
+    private void citadel$beforeServerTick(java.util.function.BooleanSupplier haveTime, CallbackInfo callback) {
         masterTick();
     }
 
@@ -51,25 +43,20 @@ public abstract class MinecraftServerMixin implements ModifiableTickRateServer {
 
     @Override
     public void setGlobalTickLengthMs(long msPerTick) {
-        this.citadel$modifiedMsPerTick = msPerTick;
-        
         if (msPerTick == -1) {
-            // Reset to original tick rate (20 TPS = 50ms per tick)
             if (citadel$hasStoredOriginalTickRate) {
                 tickRateManager.setTickRate(citadel$originalTickRate);
-            } else {
-                tickRateManager.setTickRate(20.0F);
+                citadel$hasStoredOriginalTickRate = false;
             }
-        } else {
-            // Store original tick rate before modifying
-            if (!citadel$hasStoredOriginalTickRate) {
-                citadel$originalTickRate = tickRateManager.tickrate();
-                citadel$hasStoredOriginalTickRate = true;
-            }
-            // Convert ms per tick to ticks per second: TPS = 1000 / msPerTick
-            float newTickRate = 1000.0F / msPerTick;
-            tickRateManager.setTickRate(newTickRate);
+            citadel$modifiedMsPerTick = -1;
+            return;
         }
+        if (!citadel$hasStoredOriginalTickRate) {
+            citadel$originalTickRate = tickRateManager.tickrate();
+            citadel$hasStoredOriginalTickRate = true;
+        }
+        citadel$modifiedMsPerTick = Math.max(1L, msPerTick);
+        tickRateManager.setTickRate(1000.0F / citadel$modifiedMsPerTick);
     }
 
     @Override

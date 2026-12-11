@@ -34,8 +34,8 @@ public class CitadelEvents {
         if (CitadelConstants.DEBUG) {
             if (event.getEntity() instanceof Player player) {
                 CompoundTag tag = CitadelEntityData.getCitadelTag(player);
-                tag.putInt("CitadelInt", tag.getInt("CitadelInt") + 1);
-                Citadel.LOGGER.debug("Citadel Data Tag tracker example: {}", tag.getInt("CitadelInt"));
+                tag.putInt("CitadelInt", tag.getIntOr("CitadelInt", 0) + 1);
+                Citadel.LOGGER.debug("Citadel Data Tag tracker example: {}", tag.getIntOr("CitadelInt", 0));
             }
         }
     }
@@ -43,7 +43,7 @@ public class CitadelEvents {
     @SubscribeEvent
     public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (event.getLevel().getBlockState(event.getPos()).is(Blocks.LECTERN) && LecternBooks.isLecternBook(event.getItemStack())) {
-            event.getEntity().getCooldowns().addCooldown(event.getItemStack().getItem(), 1);
+            event.getEntity().getCooldowns().addCooldown(event.getItemStack(), 1);
             BlockState oldLectern = event.getLevel().getBlockState(event.getPos());
             if (event.getLevel().getBlockEntity(event.getPos()) instanceof LecternBlockEntity oldBe && !oldBe.hasBook()) {
                 BlockState newLectern = Citadel.LECTERN.get().defaultBlockState().setValue(CitadelLecternBlock.FACING, oldLectern.getValue(LecternBlock.FACING)).setValue(CitadelLecternBlock.POWERED, oldLectern.getValue(LecternBlock.POWERED)).setValue(CitadelLecternBlock.HAS_BOOK, true);
@@ -86,4 +86,14 @@ public class CitadelEvents {
             }
         }
     }
+    @SubscribeEvent
+    public void invalidateGuideRecipes(net.neoforged.neoforge.event.OnDatapackSyncEvent event) {
+        var players = event.getPlayer() == null ? event.getPlayerList().getPlayers() : java.util.List.of(event.getPlayer());
+        for (var player : players) {
+            var type = com.github.alexthe666.citadel.server.message.GuideRecipePackets.Invalidate.TYPE;
+            if (net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(player.connection, type.id()))
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new com.github.alexthe666.citadel.server.message.GuideRecipePackets.Invalidate());
+        }
+    }
+
 }

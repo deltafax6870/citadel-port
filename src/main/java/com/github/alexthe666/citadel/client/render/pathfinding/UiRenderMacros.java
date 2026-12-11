@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -22,7 +23,7 @@ import org.joml.Quaternionf;
 public class UiRenderMacros {
     public static final double HALF_BIAS = 0.5;
 
-    public static void drawLineRectGradient(final PoseStack ps,
+    public static void drawLineRectGradient(final GuiGraphicsExtractor ps,
                                             final int x,
                                             final int y,
                                             final int w,
@@ -32,7 +33,7 @@ public class UiRenderMacros {
         drawLineRectGradient(ps, x, y, w, h, argbColorStart, argbColorEnd, 1);
     }
 
-    public static void drawLineRectGradient(final PoseStack ps,
+    public static void drawLineRectGradient(final GuiGraphicsExtractor ps,
                                             final int x,
                                             final int y,
                                             final int w,
@@ -56,7 +57,7 @@ public class UiRenderMacros {
                 lineWidth);
     }
 
-    public static void drawLineRectGradient(final PoseStack ps,
+    public static void drawLineRectGradient(final GuiGraphicsExtractor ps,
                                             final int x,
                                             final int y,
                                             final int w,
@@ -70,44 +71,20 @@ public class UiRenderMacros {
                                             final int alphaStart,
                                             final int alphaEnd,
                                             final int lineWidth) {
-        if (lineWidth < 1 || (alphaStart == 0 && alphaEnd == 0)) {
-            return;
-        }
-
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        if (alphaStart != 255 || alphaEnd != 255) {
-            RenderSystem.enableBlend();
-        } else {
-            RenderSystem.disableBlend();
-        }
-
-        final Matrix4f m = ps.last().pose();
-        BufferBuilder buffer1 = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-        buffer1.addVertex(m, x, y, 0).setColor(redStart, greenStart, blueStart, alphaStart);
-        buffer1.addVertex(m, x, y + h, 0).setColor(redEnd, greenEnd, blueEnd, alphaEnd);
-        buffer1.addVertex(m, x + lineWidth, y + h - lineWidth, 0).setColor(redEnd, greenEnd, blueEnd, alphaEnd);
-        buffer1.addVertex(m, x + lineWidth, y + lineWidth, 0).setColor(redStart, greenStart, blueStart, alphaStart);
-        buffer1.addVertex(m, x + w - lineWidth, y + lineWidth, 0).setColor(redStart, greenStart, blueStart, alphaStart);
-        buffer1.addVertex(m, x + w, y, 0).setColor(redStart, greenStart, blueStart, alphaStart);
-//        Tesselator.getInstance().end();
-
-        BufferBuilder buffer2 = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-        buffer2.addVertex(m, x + w, y + h, 0).setColor(redEnd, greenEnd, blueEnd, alphaEnd);
-        buffer2.addVertex(m, x + w, y, 0).setColor(redStart, greenStart, blueStart, alphaStart);
-        buffer2.addVertex(m, x + w - lineWidth, y + lineWidth, 0).setColor(redStart, greenStart, blueStart, alphaStart);
-        buffer2.addVertex(m, x + w - lineWidth, y + h - lineWidth, 0).setColor(redEnd, greenEnd, blueEnd, alphaEnd);
-        buffer2.addVertex(m, x + lineWidth, y + h - lineWidth, 0).setColor(redEnd, greenEnd, blueEnd, alphaEnd);
-        buffer2.addVertex(m, x, y + h, 0).setColor(redEnd, greenEnd, blueEnd, alphaEnd);
-//        Tesselator.getInstance().end();
-
-        RenderSystem.disableBlend();
+        if (lineWidth < 1 || w <= 0 || h <= 0 || alphaStart == 0 && alphaEnd == 0) return;
+        int top = rgba(redStart, greenStart, blueStart, alphaStart), bottom = rgba(redEnd, greenEnd, blueEnd, alphaEnd);
+        int width = Math.min(lineWidth, Math.min(w, h));
+        ps.fillGradient(x, y, x + width, y + h, top, bottom);
+        ps.fillGradient(x + w - width, y, x + w, y + h, top, bottom);
+        ps.fill(x + width, y, x + w - width, y + width, top);
+        ps.fill(x + width, y + h - width, x + w - width, y + h, bottom);
     }
 
-    public static void drawLineRect(final PoseStack ps, final int x, final int y, final int w, final int h, final int argbColor) {
+    public static void drawLineRect(final GuiGraphicsExtractor ps, final int x, final int y, final int w, final int h, final int argbColor) {
         drawLineRect(ps, x, y, w, h, argbColor, 1);
     }
 
-    public static void drawLineRect(final PoseStack ps,
+    public static void drawLineRect(final GuiGraphicsExtractor ps,
                                     final int x,
                                     final int y,
                                     final int w,
@@ -126,7 +103,7 @@ public class UiRenderMacros {
                 lineWidth);
     }
 
-    public static void drawLineRect(final PoseStack ps,
+    public static void drawLineRect(final GuiGraphicsExtractor ps,
                                     final int x,
                                     final int y,
                                     final int w,
@@ -136,44 +113,14 @@ public class UiRenderMacros {
                                     final int blue,
                                     final int alpha,
                                     final int lineWidth) {
-        if (lineWidth < 1 || alpha == 0) {
-            return;
-        }
-
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        if (alpha != 255) {
-            RenderSystem.enableBlend();
-        } else {
-            RenderSystem.disableBlend();
-        }
-
-        final Matrix4f m = ps.last().pose();
-        final BufferBuilder buffer1 = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-        buffer1.addVertex(m, x, y, 0).setColor(red, green, blue, alpha);
-        buffer1.addVertex(m, x, y + h, 0).setColor(red, green, blue, alpha);
-        buffer1.addVertex(m, x + lineWidth, y + h - lineWidth, 0).setColor(red, green, blue, alpha);
-        buffer1.addVertex(m, x + lineWidth, y + lineWidth, 0).setColor(red, green, blue, alpha);
-        buffer1.addVertex(m, x + w - lineWidth, y + lineWidth, 0).setColor(red, green, blue, alpha);
-        buffer1.addVertex(m, x + w, y, 0).setColor(red, green, blue, alpha);
-//        Tesselator.getInstance().end();
-
-        final BufferBuilder buffer2 = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-        buffer2.addVertex(m, x + w, y + h, 0).setColor(red, green, blue, alpha);
-        buffer2.addVertex(m, x + w, y, 0).setColor(red, green, blue, alpha);
-        buffer2.addVertex(m, x + w - lineWidth, y + lineWidth, 0).setColor(red, green, blue, alpha);
-        buffer2.addVertex(m, x + w - lineWidth, y + h - lineWidth, 0).setColor(red, green, blue, alpha);
-        buffer2.addVertex(m, x + lineWidth, y + h - lineWidth, 0).setColor(red, green, blue, alpha);
-        buffer2.addVertex(m, x, y + h, 0).setColor(red, green, blue, alpha);
-//        Tesselator.getInstance().end();
-
-        RenderSystem.disableBlend();
+        drawLineRectGradient(ps, x, y, w, h, red, red, green, green, blue, blue, alpha, alpha, lineWidth);
     }
 
-    public static void fill(final PoseStack ps, final int x, final int y, final int w, final int h, final int argbColor) {
+    public static void fill(final GuiGraphicsExtractor ps, final int x, final int y, final int w, final int h, final int argbColor) {
         fill(ps, x, y, w, h, (argbColor >> 16) & 0xff, (argbColor >> 8) & 0xff, argbColor & 0xff, (argbColor >> 24) & 0xff);
     }
 
-    public static void fill(final PoseStack ps,
+    public static void fill(final GuiGraphicsExtractor ps,
                             final int x,
                             final int y,
                             final int w,
@@ -182,30 +129,11 @@ public class UiRenderMacros {
                             final int green,
                             final int blue,
                             final int alpha) {
-        if (alpha == 0) {
-            return;
-        }
-
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        if (alpha != 255) {
-            RenderSystem.enableBlend();
-        } else {
-            RenderSystem.disableBlend();
-        }
-
-        final Matrix4f m = ps.last().pose();
-        final BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-        buffer.addVertex(m, x, y, 0).setColor(red, green, blue, alpha);
-        buffer.addVertex(m, x, y + h, 0).setColor(red, green, blue, alpha);
-        buffer.addVertex(m, x + w, y + h, 0).setColor(red, green, blue, alpha);
-        buffer.addVertex(m, x + w, y, 0).setColor(red, green, blue, alpha);
-//        Tesselator.getInstance().end();
-
-        RenderSystem.disableBlend();
+        if (alpha != 0) ps.fill(x, y, x + w, y + h, rgba(red, green, blue, alpha));
     }
 
 
-    public static void fillGradient(final PoseStack ps,
+    public static void fillGradient(final GuiGraphicsExtractor ps,
                                     final int x,
                                     final int y,
                                     final int w,
@@ -227,7 +155,7 @@ public class UiRenderMacros {
                 (argbColorEnd >> 24) & 0xff);
     }
 
-    public static void fillGradient(final PoseStack ps,
+    public static void fillGradient(final GuiGraphicsExtractor ps,
                                     final int x,
                                     final int y,
                                     final int w,
@@ -240,33 +168,15 @@ public class UiRenderMacros {
                                     final int blueEnd,
                                     final int alphaStart,
                                     final int alphaEnd) {
-        if (alphaStart == 0 && alphaEnd == 0) {
-            return;
-        }
-
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        if (alphaStart != 255 || alphaEnd != 255) {
-            RenderSystem.enableBlend();
-        } else {
-            RenderSystem.disableBlend();
-        }
-
-        final Matrix4f m = ps.last().pose();
-        final BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
-        buffer.addVertex(m, x, y, 0).setColor(redStart, greenStart, blueStart, alphaStart);
-        buffer.addVertex(m, x, y + h, 0).setColor(redEnd, greenEnd, blueEnd, alphaEnd);
-        buffer.addVertex(m, x + w, y + h, 0).setColor(redEnd, greenEnd, blueEnd, alphaEnd);
-        buffer.addVertex(m, x + w, y, 0).setColor(redStart, greenStart, blueStart, alphaStart);
-//        Tesselator.getInstance().end();
-
-        RenderSystem.disableBlend();
+        if (alphaStart != 0 || alphaEnd != 0) ps.fillGradient(x, y, x + w, y + h,
+                rgba(redStart, greenStart, blueStart, alphaStart), rgba(redEnd, greenEnd, blueEnd, alphaEnd));
     }
 
-    public static void hLine(final PoseStack ps, final int x, final int xEnd, final int y, final int argbColor) {
+    public static void hLine(final GuiGraphicsExtractor ps, final int x, final int xEnd, final int y, final int argbColor) {
         line(ps, x, y, xEnd, y, (argbColor >> 16) & 0xff, (argbColor >> 8) & 0xff, argbColor & 0xff, (argbColor >> 24) & 0xff);
     }
 
-    public static void hLine(final PoseStack ps,
+    public static void hLine(final GuiGraphicsExtractor ps,
                              final int x,
                              final int xEnd,
                              final int y,
@@ -277,11 +187,11 @@ public class UiRenderMacros {
         line(ps, x, y, xEnd, y, red, green, blue, alpha);
     }
 
-    public static void vLine(final PoseStack ps, final int x, final int y, final int yEnd, final int argbColor) {
+    public static void vLine(final GuiGraphicsExtractor ps, final int x, final int y, final int yEnd, final int argbColor) {
         line(ps, x, y, x, yEnd, (argbColor >> 16) & 0xff, (argbColor >> 8) & 0xff, argbColor & 0xff, (argbColor >> 24) & 0xff);
     }
 
-    public static void vLine(final PoseStack ps,
+    public static void vLine(final GuiGraphicsExtractor ps,
                              final int x,
                              final int y,
                              final int yEnd,
@@ -292,11 +202,11 @@ public class UiRenderMacros {
         line(ps, x, y, x, yEnd, red, green, blue, alpha);
     }
 
-    public static void line(final PoseStack ps, final int x, final int y, final int xEnd, final int yEnd, final int argbColor) {
+    public static void line(final GuiGraphicsExtractor ps, final int x, final int y, final int xEnd, final int yEnd, final int argbColor) {
         line(ps, x, y, xEnd, yEnd, (argbColor >> 16) & 0xff, (argbColor >> 8) & 0xff, argbColor & 0xff, (argbColor >> 24) & 0xff);
     }
 
-    public static void line(final PoseStack ps,
+    public static void line(final GuiGraphicsExtractor ps,
                             final int x,
                             final int y,
                             final int xEnd,
@@ -305,31 +215,14 @@ public class UiRenderMacros {
                             final int green,
                             final int blue,
                             final int alpha) {
-        if (alpha == 0) {
-            return;
-        }
-
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        if (alpha != 255) {
-            RenderSystem.enableBlend();
-        } else {
-            RenderSystem.disableBlend();
-        }
-
-        final Matrix4f m = ps.last().pose();
-        final BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-        buffer.addVertex(m, x, y, 0).setColor(red, green, blue, alpha);
-        buffer.addVertex(m, xEnd, yEnd, 0).setColor(red, green, blue, alpha);
-//        Tesselator.getInstance().end();
-
-        RenderSystem.disableBlend();
+        if (alpha != 0) com.github.alexthe666.citadel.client.port.CitadelGuiGeometry.line(ps, x, y, xEnd, yEnd, rgba(red, green, blue, alpha));
     }
 
-    public static void blit(final PoseStack ps, final Identifier rl, final int x, final int y, final int w, final int h) {
+    public static void blit(final GuiGraphicsExtractor ps, final Identifier rl, final int x, final int y, final int w, final int h) {
         blit(ps, rl, x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f);
     }
 
-    public static void blit(final PoseStack ps,
+    public static void blit(final GuiGraphicsExtractor ps,
                             final Identifier rl,
                             final int x,
                             final int y,
@@ -342,7 +235,7 @@ public class UiRenderMacros {
         blit(ps, rl, x, y, w, h, (float) u / mapW, (float) v / mapH, (float) (u + w) / mapW, (float) (v + h) / mapH);
     }
 
-    public static void blit(final PoseStack ps,
+    public static void blit(final GuiGraphicsExtractor ps,
                             final Identifier rl,
                             final int x,
                             final int y,
@@ -357,7 +250,7 @@ public class UiRenderMacros {
         blit(ps, rl, x, y, w, h, (float) u / mapW, (float) v / mapH, (float) (u + uW) / mapW, (float) (v + vH) / mapH);
     }
 
-    public static void blit(final PoseStack ps,
+    public static void blit(final GuiGraphicsExtractor ps,
                             final Identifier rl,
                             final int x,
                             final int y,
@@ -367,17 +260,7 @@ public class UiRenderMacros {
                             final float vMin,
                             final float uMax,
                             final float vMax) {
-        Minecraft.getInstance().getTextureManager().bindForSetup(rl);
-        RenderSystem.setShaderTexture(0, rl);
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-
-        final Matrix4f m = ps.last().pose();
-        final BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_TEX);
-        buffer.addVertex(m, x, y, 0).setUv(uMin, vMin);
-        buffer.addVertex(m, x, y + h, 0).setUv(uMin, vMax);
-        buffer.addVertex(m, x + w, y + h, 0).setUv(uMax, vMax);
-        buffer.addVertex(m, x + w, y, 0).setUv(uMax, vMin);
-//        Tesselator.getInstance().end();
+        ps.blit(rl, x, y, x + w, y + h, uMin, uMax, vMin, vMax);
     }
 
     /**
@@ -401,7 +284,7 @@ public class UiRenderMacros {
      * @param repeatWidth   size of repeatable box in texture [texels], smaller than or equal uWidth - uRepeat
      * @param repeatHeight  size of repeatable box in texture [texels], smaller than or equal vHeight - vRepeat
      */
-    protected static void blitRepeatable(final PoseStack ps,
+    protected static void blitRepeatable(final GuiGraphicsExtractor ps,
                                          final Identifier rl,
                                          final int x, final int y,
                                          final int width, final int height,
@@ -418,8 +301,6 @@ public class UiRenderMacros {
         final int repeatCountX = Math.max(1, Math.max(0, width - (uWidth - repeatWidth)) / repeatWidth);
         final int repeatCountY = Math.max(1, Math.max(0, height - (vHeight - repeatHeight)) / repeatHeight);
 
-        final Matrix4f mat = ps.last().pose();
-        final BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX);
 
         // main
         for (int i = 0; i < repeatCountX; i++) {
@@ -436,7 +317,7 @@ public class UiRenderMacros {
                 final float minV = (float) (v + vAdjust) / textureHeight;
                 final float maxV = (float) (v + vAdjust + h) / textureHeight;
 
-                populateBlitTriangles(buffer, mat, xStart, xStart + w, yStart, yStart + h, minU, maxU, minV, maxV);
+                blitRect(ps, rl, xStart, xStart + w, yStart, yStart + h, minU, maxU, minV, maxV);
             }
         }
 
@@ -457,7 +338,7 @@ public class UiRenderMacros {
             final float minU = (float) (u + uAdjust) / textureWidth;
             final float maxU = (float) (u + uAdjust + w) / textureWidth;
 
-            populateBlitTriangles(buffer, mat, xStart, xStart + w, yEnd, yEnd + vLeft, minU, maxU, restMinV, restMaxV);
+            blitRect(ps, rl, xStart, xStart + w, yEnd, yEnd + vLeft, minU, maxU, restMinV, restMaxV);
         }
 
         // left border
@@ -468,15 +349,12 @@ public class UiRenderMacros {
             float minV = (float) (v + vAdjust) / textureHeight;
             float maxV = (float) (v + vAdjust + h) / textureHeight;
 
-            populateBlitTriangles(buffer, mat, xEnd, xEnd + uLeft, yStart, yStart + h, restMinU, restMaxU, minV, maxV);
+            blitRect(ps, rl, xEnd, xEnd + uLeft, yStart, yStart + h, restMinU, restMaxU, minV, maxV);
         }
 
         // bot left corner
-        populateBlitTriangles(buffer, mat, xEnd, xEnd + uLeft, yEnd, yEnd + vLeft, restMinU, restMaxU, restMinV, restMaxV);
+        blitRect(ps, rl, xEnd, xEnd + uLeft, yEnd, yEnd + vLeft, restMinU, restMaxU, restMinV, restMaxV);
 
-        Minecraft.getInstance().getTextureManager().bindForSetup(rl);
-        RenderSystem.setShaderTexture(0, rl);
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
 
 //        Tesselator.getInstance().end();
     }
@@ -551,48 +429,15 @@ public class UiRenderMacros {
      * @param pitch     adjusts look rotation
      * @param entity    the entity to render
      */
-    public static void drawEntity(final PoseStack poseStack, final int x, final int y, final double scale,
+    public static void drawEntity(final GuiGraphicsExtractor poseStack, final int x, final int y, final double scale,
                                   final float headYaw, final float yaw, final float pitch, final Entity entity) {
-        // INLINE: vanilla from InventoryScreen
-        final LivingEntity livingEntity = (entity instanceof LivingEntity) ? (LivingEntity) entity : null;
-        final Minecraft mc = Minecraft.getInstance();
-        poseStack.pushPose();
-        poseStack.translate((float) x, (float) y, 1050.0F);
-        poseStack.scale(1.0F, 1.0F, -1.0F);
-        poseStack.translate(0.0D, 0.0D, 1000.0D);
-        poseStack.scale((float) scale, (float) scale, (float) scale);
-        final Quaternionf pitchRotation = Axis.XP.rotationDegrees(pitch);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(180.0F));
-        poseStack.mulPose(pitchRotation);
-        final float oldYaw = entity.getYRot();
-        final float oldPitch = entity.getXRot();
-        final float oldYawOffset = livingEntity == null ? 0F : livingEntity.yBodyRot;
-        final float oldPrevYawHead = livingEntity == null ? 0F : livingEntity.yHeadRotO;
-        final float oldYawHead = livingEntity == null ? 0F : livingEntity.yHeadRot;
-        entity.setYRot(180.0F + headYaw);
-        entity.setXRot(-pitch);
-        if (livingEntity != null) {
-            livingEntity.yBodyRot = 180.0F + yaw;
-            livingEntity.yHeadRot = entity.getYRot();
-            livingEntity.yHeadRotO = entity.getYRot();
-        }
-        Lighting.setupForEntityInInventory();
-        final EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
-        pitchRotation.conjugate();
-        dispatcher.overrideCameraOrientation(pitchRotation);
-        dispatcher.setRenderShadow(false);
-        final MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        RenderSystem.runAsFancy(() -> dispatcher.render(entity, 0.0D, 0.0D, 0.0D, 0.0F, 1.0F, poseStack, buffers, 0x00F000F0));
-        buffers.endBatch();
-        dispatcher.setRenderShadow(true);
-        entity.setYRot(oldYaw);
-        entity.setXRot(oldPitch);
-        if (livingEntity != null) {
-            livingEntity.yBodyRot = oldYawOffset;
-            livingEntity.yHeadRotO = oldPrevYawHead;
-            livingEntity.yHeadRot = oldYawHead;
-        }
-        poseStack.popPose();
-        Lighting.setupFor3DItems();
+        var rotation = new Quaternionf().rotateZ((float)Math.PI).rotateX((float)Math.toRadians(pitch));
+        com.github.alexthe666.citadel.client.port.CitadelGuiEntity.draw(poseStack, entity, x, y, (float)scale,
+                rotation, 180 + yaw, -pitch, headYaw - yaw);
     }
+    private static int rgba(int r, int g, int b, int a) { return (a & 255) << 24 | (r & 255) << 16 | (g & 255) << 8 | (b & 255); }
+    private static void blitRect(GuiGraphicsExtractor graphics, Identifier texture, int x0, int x1, int y0, int y1, float u0, float u1, float v0, float v1) {
+        if (x1 > x0 && y1 > y0) graphics.blit(texture, x0, y0, x1, y1, u0, u1, v0, v1);
+    }
+
 }

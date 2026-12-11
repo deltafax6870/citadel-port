@@ -131,21 +131,29 @@ public class CitadelLecternBlockEntity extends BlockEntity implements Clearable,
     }
 
     @Override
-    public void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("Book", 10)) {
-            this.book = ItemStack.parse(registries, tag.getCompound("Book")).orElse(ItemStack.EMPTY);
-        } else {
-            this.book = ItemStack.EMPTY;
-        }
+    protected void loadAdditional(net.minecraft.world.level.storage.ValueInput input) {
+        super.loadAdditional(input);
+        this.book = input.read("Book", ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        if (!this.getBook().isEmpty()) {
-            tag.put("Book", this.getBook().save(registries));
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput output) {
+        super.saveAdditional(output);
+        if (!this.book.isEmpty()) output.store("Book", ItemStack.CODEC, this.book);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (this.level != null && !this.level.isClientSide() && !this.book.isEmpty()) {
+            var direction = state.getValue(net.minecraft.world.level.block.LecternBlock.FACING);
+            var dropped = new net.minecraft.world.entity.item.ItemEntity(this.level,
+                    pos.getX() + .5 + .25 * direction.getStepX(), pos.getY() + 1,
+                    pos.getZ() + .5 + .25 * direction.getStepZ(), this.book.copy());
+            dropped.setDefaultPickUpDelay();
+            this.level.addFreshEntity(dropped);
+            this.book = ItemStack.EMPTY;
         }
+        super.preRemoveSideEffects(pos, state);
     }
 
     public void clearContent() {

@@ -6,7 +6,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
-import net.minecraft.client.renderer.RenderStateShard.DepthTestStateShard;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.platform.CompareOp;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.BlockPos;
@@ -898,12 +904,12 @@ public class WorldRenderMacros extends UiRenderMacros {
 
         final EntityRenderDispatcher erm = Minecraft.getInstance().getEntityRenderDispatcher();
         final int cap = text.size();
-        if (cap > 0 && erm.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) <= MAX_DEBUG_TEXT_RENDER_DIST_SQUARED) {
+        if (cap > 0 && Minecraft.getInstance().gameRenderer.getMainCamera().position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos)) <= MAX_DEBUG_TEXT_RENDER_DIST_SQUARED) {
             final Font fontrenderer = Minecraft.getInstance().font;
 
             matrixStack.pushPose();
             matrixStack.translate(pos.getX() + 0.5d, pos.getY() + 0.75d, pos.getZ() + 0.5d);
-            matrixStack.mulPose(erm.cameraOrientation());
+            matrixStack.mulPose(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
             matrixStack.scale(-0.014f, -0.014f, 0.014f);
             matrixStack.translate(0.0d, 18.0d, 0.0d);
 
@@ -937,149 +943,32 @@ public class WorldRenderMacros extends UiRenderMacros {
         }
     }
 
-    private static final class RenderTypes extends RenderType {
-        private RenderTypes(final String nameIn,
-                            final VertexFormat formatIn,
-                            final VertexFormat.Mode drawModeIn,
-                            final int bufferSizeIn,
-                            final boolean useDelegateIn,
-                            final boolean needsSortingIn,
-                            final Runnable setupTaskIn,
-                            final Runnable clearTaskIn) {
-            super(nameIn, formatIn, drawModeIn, bufferSizeIn, useDelegateIn, needsSortingIn, setupTaskIn, clearTaskIn);
-            throw new IllegalStateException();
+    private static final class RenderTypes {
+        private static RenderType create(String name, VertexFormat.Mode mode, BlendFunction blend,
+                                          boolean cull, CompareOp comparison, boolean writeDepth, int size) {
+            RenderPipeline pipeline = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+                    .withLocation(Identifier.fromNamespaceAndPath("citadel", "debug/" + name))
+                    .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, mode)
+                    .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(blend)).withCull(cull)
+                    .withDepthStencilState(new DepthStencilState(comparison, writeDepth)).build();
+            return RenderType.create("citadel_" + name, RenderSetup.builder(pipeline).bufferSize(size).createRenderSetup());
         }
-
-        private static final RenderType GLINT_LINES = create("structurize_glint_lines",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.DEBUG_LINES,
-                1 << 12,
-                false,
-                false,
-                RenderType.CompositeState.builder()
-                        .setTextureState(NO_TEXTURE)
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(GLINT_TRANSPARENCY)
-                        .setDepthTestState(NO_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .setLightmapState(NO_LIGHTMAP)
-                        .setOverlayState(NO_OVERLAY)
-                        .setLayeringState(NO_LAYERING)
-                        .setOutputState(MAIN_TARGET)
-                        .setTexturingState(DEFAULT_TEXTURING)
-                        .setWriteMaskState(COLOR_WRITE)
-                        .createCompositeState(false));
-
-        private static final RenderType GLINT_LINES_WITH_WIDTH = create("structurize_glint_lines_with_width",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.TRIANGLES,
-                1 << 13,
-                false,
-                false,
-                RenderType.CompositeState.builder()
-                        .setTextureState(NO_TEXTURE)
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(GLINT_TRANSPARENCY)
-                        .setDepthTestState(AlwaysDepthTestStateShard.ALWAYS_DEPTH_TEST)
-                        .setCullState(CULL)
-                        .setLightmapState(NO_LIGHTMAP)
-                        .setOverlayState(NO_OVERLAY)
-                        .setLayeringState(NO_LAYERING)
-                        .setOutputState(MAIN_TARGET)
-                        .setTexturingState(DEFAULT_TEXTURING)
-                        .setWriteMaskState(COLOR_DEPTH_WRITE)
-                        .createCompositeState(false));
-
-        private static final RenderType LINES = create("structurize_lines",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.DEBUG_LINES,
-                1 << 14,
-                false,
-                false,
-                RenderType.CompositeState.builder()
-                        .setTextureState(NO_TEXTURE)
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(LEQUAL_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .setLightmapState(NO_LIGHTMAP)
-                        .setOverlayState(NO_OVERLAY)
-                        .setLayeringState(NO_LAYERING)
-                        .setOutputState(MAIN_TARGET)
-                        .setTexturingState(DEFAULT_TEXTURING)
-                        .setWriteMaskState(COLOR_WRITE)
-                        .createCompositeState(false));
-
-        private static final RenderType LINES_WITH_WIDTH = create("structurize_lines_with_width",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.TRIANGLES,
-                1 << 13,
-                false,
-                false,
-                RenderType.CompositeState.builder()
-                        .setTextureState(NO_TEXTURE)
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(LEQUAL_DEPTH_TEST)
-                        .setCullState(CULL)
-                        .setLightmapState(NO_LIGHTMAP)
-                        .setOverlayState(NO_OVERLAY)
-                        .setLayeringState(NO_LAYERING)
-                        .setOutputState(MAIN_TARGET)
-                        .setTexturingState(DEFAULT_TEXTURING)
-                        .setWriteMaskState(COLOR_DEPTH_WRITE)
-                        .createCompositeState(false));
-
-        private static final RenderType COLORED_TRIANGLES = create("structurize_colored_triangles",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.TRIANGLES,
-                1 << 13,
-                false,
-                false,
-                RenderType.CompositeState.builder()
-                        .setTextureState(NO_TEXTURE)
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(LEQUAL_DEPTH_TEST)
-                        .setCullState(CULL)
-                        .setLightmapState(NO_LIGHTMAP)
-                        .setOverlayState(NO_OVERLAY)
-                        .setLayeringState(NO_LAYERING)
-                        .setOutputState(MAIN_TARGET)
-                        .setTexturingState(DEFAULT_TEXTURING)
-                        .setWriteMaskState(COLOR_DEPTH_WRITE)
-                        .createCompositeState(false));
-
-        private static final RenderType COLORED_TRIANGLES_NC_ND = create("structurize_colored_triangles_nc_nd",
-                DefaultVertexFormat.POSITION_COLOR,
-                VertexFormat.Mode.TRIANGLES,
-                1 << 12,
-                false,
-                false,
-                RenderType.CompositeState.builder()
-                        .setTextureState(NO_TEXTURE)
-                        .setShaderState(POSITION_COLOR_SHADER)
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                        .setDepthTestState(NO_DEPTH_TEST)
-                        .setCullState(NO_CULL)
-                        .setLightmapState(NO_LIGHTMAP)
-                        .setOverlayState(NO_OVERLAY)
-                        .setLayeringState(NO_LAYERING)
-                        .setOutputState(MAIN_TARGET)
-                        .setTexturingState(DEFAULT_TEXTURING)
-                        .setWriteMaskState(COLOR_WRITE)
-                        .createCompositeState(false));
+        private static final RenderType GLINT_LINES = create("glint_lines", VertexFormat.Mode.DEBUG_LINES,
+                BlendFunction.GLINT, false, CompareOp.ALWAYS_PASS, false, 1 << 12);
+        private static final RenderType GLINT_LINES_WITH_WIDTH = create("glint_triangles", VertexFormat.Mode.TRIANGLES,
+                BlendFunction.GLINT, true, CompareOp.ALWAYS_PASS, true, 1 << 13);
+        private static final RenderType LINES = create("lines", VertexFormat.Mode.DEBUG_LINES,
+                BlendFunction.TRANSLUCENT, false, CompareOp.LESS_THAN_OR_EQUAL, false, 1 << 14);
+        private static final RenderType LINES_WITH_WIDTH = create("line_triangles", VertexFormat.Mode.TRIANGLES,
+                BlendFunction.TRANSLUCENT, true, CompareOp.LESS_THAN_OR_EQUAL, true, 1 << 13);
+        private static final RenderType COLORED_TRIANGLES = create("triangles", VertexFormat.Mode.TRIANGLES,
+                BlendFunction.TRANSLUCENT, true, CompareOp.LESS_THAN_OR_EQUAL, true, 1 << 13);
+        private static final RenderType COLORED_TRIANGLES_NC_ND = create("overlay_triangles", VertexFormat.Mode.TRIANGLES,
+                BlendFunction.TRANSLUCENT, false, CompareOp.ALWAYS_PASS, false, 1 << 12);
     }
 
-    public static class AlwaysDepthTestStateShard extends DepthTestStateShard {
-        public static final DepthTestStateShard ALWAYS_DEPTH_TEST = new AlwaysDepthTestStateShard();
-
-        private AlwaysDepthTestStateShard() {
-            super("true_always", -1);
-            setupState = () -> {
-                RenderSystem.enableDepthTest();
-                RenderSystem.depthFunc(GL11.GL_ALWAYS);
-            };
-        }
+    public static final class AlwaysDepthTestStateShard {
+        public static final DepthStencilState ALWAYS_DEPTH_TEST = new DepthStencilState(CompareOp.ALWAYS_PASS, true);
+        private AlwaysDepthTestStateShard() { }
     }
 }

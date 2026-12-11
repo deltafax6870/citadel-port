@@ -34,23 +34,23 @@ public class WorldEventContext {
     {
         bufferSource = WorldRenderMacros.getBufferSource();
         poseStack = event.getPoseStack();
-        partialTicks = event.getPartialTick().getGameTimeDeltaTicks();
+        partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
         clientLevel = Minecraft.getInstance().level;
         clientPlayer = Minecraft.getInstance().player;
         mainHandItem = clientPlayer.getMainHandItem();
         clientRenderDist = Minecraft.getInstance().options.renderDistance().get();
 
-        final Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        final Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().position();
         poseStack.pushPose();
         poseStack.translate(-cameraPos.x(), -cameraPos.y(), -cameraPos.z());
 
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_CUTOUT_MIPPED_BLOCKS_BLOCKS)
+        if (event instanceof RenderLevelStageEvent.AfterOpaqueBlocks)
         {
             PathfindingDebugRenderer.render(this);
 
             bufferSource.endBatch();
         }
-        else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS)
+        else if (event instanceof RenderLevelStageEvent.AfterTranslucentBlocks)
         {
             bufferSource.endBatch();
         }
