@@ -1,0 +1,38 @@
+# eclipse
+bin
+*.launch
+.settings
+.metadata
+.classpath
+.project
+
+# idea
+out
+*.ipr
+*.iws
+*.iml
+.idea
+
+# gradle
+build
+.gradle
+
+# other
+eclipse
+run
+runs
+
+# Files from Forge MDK
+forge*changelog.txt
+
+.vscode
+# Private port diagnostics and runtime inputs
+.port-logs/
+.local/
+.local-deps/
+logs/
+*.log
+.env
+.env.*
+*.pem
+*.key
